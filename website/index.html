@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freefall for Linux — Talk, it clicks.</title>
+<style>
+  :root{--ink:#16171b;--muted:#7a6a61;--accent:#ec5a2c;--accent2:#ff7a45;--soft:#fff3ec;--border:#ffd9c4}
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);background:#fff;
+       font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+       background-image:radial-gradient(900px 480px at 85% -10%,#ffe3d3 0%,rgba(255,227,211,0) 60%),
+                        radial-gradient(700px 420px at -10% 30%,#fff3ec 0%,rgba(255,243,236,0) 60%)}
+  .wrap{max-width:1020px;margin:0 auto;padding:48px 20px 72px}
+  .logo{width:340px;max-width:80vw}
+  .kicker{color:var(--accent);font-weight:800;letter-spacing:.18em;font-size:13px;margin:26px 0 8px}
+  h1{font-size:clamp(40px,6vw,64px);line-height:1.02;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
+  h1 .o{color:var(--accent)}
+  .tag{font-size:21px;color:var(--muted);margin:0 0 28px;max-width:36em;line-height:1.5}
+  .btn{display:inline-block;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;
+       text-decoration:none;font-weight:800;padding:16px 30px;border-radius:980px;font-size:17px;
+       box-shadow:0 12px 32px rgba(236,90,44,.35)}
+  .btn:hover{filter:brightness(1.05)}
+  .note{color:var(--muted);font-size:13px;margin-top:12px;line-height:1.6}
+  img.shot{width:100%;border-radius:20px;border:2px solid var(--accent);margin:40px 0;
+           box-shadow:0 30px 70px rgba(236,90,44,.22)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:28px 0}
+  .card{background:var(--soft);border:1px solid var(--border);border-radius:20px;padding:22px}
+  .card h3{margin:0 0 6px;letter-spacing:-.01em} .card p{margin:0;color:var(--muted);line-height:1.55}
+  .card .n{color:var(--accent);font-weight:800;font-size:13px;letter-spacing:.14em}
+  code,pre{font-family:ui-monospace,Menlo,monospace}
+  pre{background:#1a120d;color:#ffe9dc;border-radius:16px;padding:18px;overflow:auto;border:1px solid var(--accent)}
+  footer{color:var(--muted);font-size:13px;margin-top:44px;line-height:1.6}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="logo" src="freefall-logo.png" alt="Freefall">
+  <p class="kicker">LINUX GUI EDITION</p>
+  <h1>Talk, it <span class="o">clicks.</span></h1>
+  <p class="tag">The full Freefall AI agent for Linux — now with a futuristic orange-and-white GUI
+  like the Mac app, not just a command line.</p>
+  <a class="btn" href="https://muse.ai/files/734657253072497/1491971725649386/qjhca767j9qm55dk4xtcp32f/Freefall-GUI-x86_64.AppImage">Download for Linux (AppImage, 74 MiB)</a>
+  <p class="note">Linux x86_64 · SHA-256 <code>8b9fe6da8c1ddb3dd0b47aa3ea2a8ddcdd9ad66ec0a7ebd20910f7737c1e2a60</code><br>
+  This download link expires 24 Dec 2026, 18:53 UTC.</p>
+
+  <img class="shot" src="gui-screenshot.png" alt="The new Freefall Linux GUI: orange and white, logo header, mode buttons, command box, model picker and activity log">
+
+  <div class="grid">
+    <div class="card"><p class="n">01 · SAFE</p><h3>Dry-run by default</h3><p>Plans on your real screen and clicks nothing. Guide explains and points. Background acts inside one app you name. Esc twice stops everything.</p></div>
+    <div class="card"><p class="n">02 · ANY MODEL</p><h3>Bring your own brain</h3><p>OpenAI, Anthropic, Google Gemini, OpenRouter, or a local model with Ollama. Your API key is never saved. There's an offline demo that sends nothing.</p></div>
+    <div class="card"><p class="n">03 · CONSENT</p><h3>Nothing sent silently</h3><p>Your screen and request only go to your chosen provider after you tick the consent box.</p></div>
+  </div>
+
+  <h2>Install</h2>
+  <pre>chmod +x Freefall-GUI-x86_64.AppImage
+./Freefall-GUI-x86_64.AppImage</pre>
+  <p>The GUI opens. No FUSE? Use <code>./Freefall-GUI-x86_64.AppImage --appimage-extract-and-run</code>.
+  The full upstream CLI is still inside: <code>./Freefall-GUI-x86_64.AppImage brain</code> and
+  <code>./Freefall-GUI-x86_64.AppImage client</code>.</p>
+  <p>One host requirement, from upstream: PipeWire's library (<code>libpipewire-0.3.so.0</code>).
+  On Ubuntu/Debian: <code>sudo apt install libpipewire-0.3-0t64</code> (older releases: <code>libpipewire-0.3-0</code>).</p>
+
+  <p><a class="btn" href="https://muse.ai/files/734657253072497/1491971725649386/qjhca767j9qm55dk4xtcp32f/Freefall-GUI-x86_64.AppImage">Download Freefall-GUI-x86_64.AppImage</a></p>
+
+  <footer>
+    Unofficial GUI edition. Bundles the full upstream
+    <a href="https://github.com/walidboulanouar/freefall">Freefall v0.3.0</a> Linux client and brain,
+    unmodified, under the MIT License. Logo and name belong to the upstream project.
+    Not affiliated with it.
+  </footer>
+</div>
+</body>
+</html>

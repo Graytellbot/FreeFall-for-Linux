@@ -1,0 +1,17 @@
+# Build outputs
+*.AppImage
+*.AppImage.sha256
+AppDir/
+upstream-extract/
+downloads/
+tmp/
+
+# Python
+__pycache__/
+*.pyc
+
+# Decoded from .b64 by build-appimage.sh
+gui/logo-mark.png
+
+# OS / editor
+.DS_Store

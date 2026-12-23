@@ -56,7 +56,8 @@ tar -xzf "$BRAIN_TARBALL" -C downloads/freefall-main-src --strip-components=1
 SITE_PACKAGES=$(echo AppDir/usr/share/freefall-upstream/python/lib/python*/site-packages)
 cp -a downloads/freefall-main-src/src/freefall/. "$SITE_PACKAGES/freefall/"
 find "$SITE_PACKAGES/freefall" -name __pycache__ -type d -prune -exec rm -rf {} +
-echo "brain updated to upstream main $UPSTREAM_MAIN_COMMIT"
+python3 patches/patch_brain.py "$SITE_PACKAGES" 2>/dev/null || python3 "$(dirname "$0")/patches/patch_brain.py" "$SITE_PACKAGES"
+echo "brain updated to upstream main $UPSTREAM_MAIN_COMMIT (local fixes: #2893, #2968)"
 
 cp gui/freefall_gui.py gui/logo-mark.png AppDir/usr/share/freefall-gui/
 mkdir -p AppDir/usr/share/freefall-gui/fonts

@@ -127,6 +127,16 @@ gate and typed-text privacy work. The Rust Linux client is the upstream
 v0.3.0 release binary. Verified end-to-end with the offline demo
 (brain listening, dry-run plan, client exit 0).
 
+## Fixes and features (gui.7)
+
+- Upstream #2968 fixed in the bundled brain: `answer 3 emails are unread`
+  is accepted (leading number is text unless a place follows).
+- Upstream #2893 fixed: doctor no longer says "this Mac" on Linux.
+- Custom OpenAI-compatible providers with your own base URL (LM Studio,
+  gateways) in Models — upstream #2874.
+- Doctor button (system check), recent-command history, and a warning
+  that Linux background mode acts on elements only (upstream #2867).
+
 ## What's in the GUI
 
 macOS-Settings-style sidebar — General, Voice, Models, Safety, Shortcuts,

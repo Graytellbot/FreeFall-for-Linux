@@ -30,7 +30,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.6"
+VERSION = "0.3.0-gui.7"
 BRAIN_PORT = 8765
 
 BG = "#faf6f1"
@@ -64,6 +64,7 @@ PROVIDER_PRESETS = [
     ("OpenAI (type your model after openai:)", "openai:", "OPENAI_API_KEY"),
     ("Anthropic (type your model after anthropic:)", "anthropic:", "ANTHROPIC_API_KEY"),
     ("Ollama on this computer (type your model)", "ollama:", None),
+    ("Custom OpenAI-compatible (LM Studio, gateway…)", "openai-compatible:", "OPENAI_COMPATIBLE_API_KEY"),
     ("Custom vendor:model", "", None),
 ]
 
@@ -74,12 +75,15 @@ KEY_ENV_BY_VENDOR = {
     "google": "GEMINI_API_KEY",
     "openrouter": "OPENROUTER_API_KEY",
     "deepseek": "DEEPSEEK_API_KEY",
+    "openai-compatible": "OPENAI_COMPATIBLE_API_KEY",
+    "lmstudio": "OPENAI_COMPATIBLE_API_KEY",
+    "vllm": "OPENAI_COMPATIBLE_API_KEY",
 }
 
 MODES = [
     ("dry-run", "Dry-run", "Plans on your real screen, clicks nothing. Safest."),
     ("guide", "Guide", "Explains and points, never acts."),
-    ("background", "Background", "Acts inside one app you name, pointer stays put."),
+    ("background", "Background", "Acts inside one app you name, pointer stays put. On Linux it acts on elements only — pointer/key steps stop the task (upstream #2867)."),
 ]
 
 SUGGESTIONS = [
@@ -487,6 +491,10 @@ class FreefallGUI(tk.Tk):
             PillButton(chips, text, lambda t=text: self._fill_command(t),
                        width=max(150, 7 * len(text)), height=30, style="soft",
                        font=(BODY, 9), bg=CARD).pack(side="left", padx=(0, 8))
+        self.history_frame = tk.Frame(page, bg=BG)
+        self.history_frame.pack(fill="x", pady=(10, 0))
+        self.history = getattr(self, "history", [])
+        self._refresh_history()
 
         consent_row = tk.Frame(page, bg=BG)
         consent_row.pack(fill="x", pady=(14, 0))
@@ -514,6 +522,8 @@ class FreefallGUI(tk.Tk):
                                    style="ghost", fg=RED, font=(SEMIBOLD, 11))
         self.stop_btn.pack(side="left")
         self.stop_btn.configure(state="disabled")
+        PillButton(actions, "Doctor", self._run_doctor, width=110, height=52,
+                   style="ghost", fg=INK, font=(SEMIBOLD, 11)).pack(side="left", padx=10)
 
         log_head = tk.Frame(page, bg=BG)
         log_head.pack(fill="x", pady=(18, 6))
@@ -583,6 +593,14 @@ class FreefallGUI(tk.Tk):
         self.key_hint = tk.Label(model, text="Not needed for the offline demo.",
                                  bg=CARD, fg=MUTED, font=(BODY, 9))
         self.key_hint.grid(row=2, column=1, sticky="w", padx=8, pady=(8, 14))
+        self._label(model, "CUSTOM BASE URL · OPENAI-COMPATIBLE ONLY", CARD, ACCENT).grid(
+            row=3, column=0, sticky="w", padx=18, pady=(2, 6))
+        self.base_url_var = tk.StringVar()
+        self._entry(model, self.base_url_var, bg="#fffaf5").grid(
+            row=4, column=0, sticky="ew", padx=(18, 8), pady=(0, 6), ipady=6)
+        tk.Label(model, text="e.g. http://localhost:1234/v1 (LM Studio). Saved; the key is not.",
+                 bg=CARD, fg=MUTED, font=(BODY, 9)).grid(
+                     row=4, column=1, sticky="w", padx=8, pady=(0, 6))
 
     def _build_safety(self, page):
         self._page_head(page, "Safety", "How much Freefall may do on its own.")
@@ -904,6 +922,44 @@ class FreefallGUI(tk.Tk):
             pass
         self.after(100, self._drain_log)
 
+    def _refresh_history(self):
+        frame = getattr(self, "history_frame", None)
+        if frame is None:
+            return
+        for child in frame.winfo_children():
+            child.destroy()
+        hist = getattr(self, "history", [])
+        if not hist:
+            return
+        tk.Label(frame, text="RECENT", bg=BG, fg=FAINT, font=(MONO, 8, "bold")).pack(side="left", padx=(0, 8))
+        for item in hist[:4]:
+            label = item if len(item) <= 34 else item[:33] + "…"
+            chip = tk.Label(frame, text=label, bg="#fff1e8", fg=ACCENT_DARK,
+                            font=(BODY, 9), padx=10, pady=4, cursor="hand2")
+            chip.pack(side="left", padx=(0, 8))
+            chip.bind("<Button-1>", lambda _e, t=item: self._fill_command(t))
+
+    def _run_doctor(self):
+        if self.upstream is None:
+            messagebox.showerror("Freefall", "The bundled Freefall client was not found.")
+            return
+        self._show_page("general")
+        self._log("Running doctor (system check)…")
+        def work():
+            python = str(self.upstream / "python" / "bin" / "python3")
+            try:
+                proc = subprocess.Popen(
+                    [python, "-I", "-c",
+                     'import sys; from freefall.cli import main; '
+                     'sys.argv[0] = "freefall-brain"; sys.exit(main())', "doctor"],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                    env=self._env_for_brain(self.provider_var.get().strip() or "fake:demo"))
+                self._pump(proc, "[doctor]")
+                self._log(f"Doctor finished (exit {proc.wait()}).")
+            except Exception as exc:
+                self._log(f"Doctor error: {exc}")
+        threading.Thread(target=work, daemon=True).start()
+
     def _on_mode_change(self):
         hint = dict((v, h) for v, _, h in MODES)[self.mode_var.get()]
         self.mode_hint.configure(text=hint)
@@ -930,6 +986,9 @@ class FreefallGUI(tk.Tk):
             self.mode_var.set(data["mode"])
             self._on_mode_change()
         self.private_var.set(data.get("private", ""))
+        self.base_url_var.set(data.get("base_url", ""))
+        self.history = [h for h in data.get("history", []) if isinstance(h, str)][:8]
+        self._refresh_history()
         if data.get("provider"):
             self.provider_var.set(data["provider"])
         if data.get("preset") in [p[0] for p in PROVIDER_PRESETS]:
@@ -948,6 +1007,8 @@ class FreefallGUI(tk.Tk):
                 "provider": self.provider_var.get(),
                 "preset": self.preset_var.get(),
                 "onboarded": bool(getattr(self, "onboarded", False)),
+                "base_url": self.base_url_var.get().strip(),
+                "history": getattr(self, "history", [])[:8],
             }, indent=2))
         except Exception:
             pass
@@ -993,6 +1054,9 @@ class FreefallGUI(tk.Tk):
             messagebox.showinfo("Freefall", "Background mode acts inside one app — "
                                             "name it in “Private app” on the left.")
             return
+        self.history = [text] + [h for h in getattr(self, "history", []) if h != text]
+        self.history = self.history[:8]
+        self._refresh_history()
         self._save_settings()
         self.running = True
         self.run_btn.configure(state="disabled")
@@ -1010,6 +1074,9 @@ class FreefallGUI(tk.Tk):
         key_env = KEY_ENV_BY_VENDOR.get(vendor)
         if key and key_env:
             env[key_env] = key
+        base_url = self.base_url_var.get().strip() if hasattr(self, "base_url_var") else ""
+        if base_url and vendor in ("openai-compatible", "lmstudio", "vllm", "ollama"):
+            env[f"FREEFALL_{vendor.upper().replace('-', '_')}_BASE_URL"] = base_url
         return env
 
     def _pump(self, proc, prefix):
@@ -1097,6 +1164,8 @@ class FreefallGUI(tk.Tk):
         self.run_btn.configure(state="normal")
         self.demo_btn.configure(state="normal")
         self.stop_btn.configure(state="disabled")
+        PillButton(actions, "Doctor", self._run_doctor, width=110, height=52,
+                   style="ghost", fg=INK, font=(SEMIBOLD, 11)).pack(side="left", padx=10)
         self._set_status("Ready", GREEN)
 
     def _on_stop(self):

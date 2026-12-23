@@ -35,10 +35,10 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.10"
+VERSION = "0.3.0-gui.11"
 BRAIN_PORT = 8765
 
-BG = "#faf6f1"
+BG = "#fbf8f4"
 CARD = "#ffffff"
 INK = "#1c1713"
 # Semantic tokens (ui-ux-pro-max: body/muted text >= 4.5:1 on BG and CARD;
@@ -49,7 +49,7 @@ ACCENT = "#ec5a2c"        # brand orange (fills/large text)
 ACCENT2 = "#f97316"
 ACCENT_DARK = "#c2410c"   # orange for small text / focus rings
 ACCENT_SOFT = "#ffeee2"
-BORDER = "#e0cdb6"
+BORDER = "#e9ddcf"  # hairline
 SIDEBAR = "#191310"
 SIDEBAR_CARD = "#241b15"
 SIDEBAR_MUTED = "#c4ab97"  # 8.4:1 on SIDEBAR
@@ -233,6 +233,10 @@ class PillButton(tk.Canvas):
             fill = "#f1e9df" if disabled else ("#ffe0c7" if self._hover else "#f7efe6")
             rounded_rect(self, 1, 1, w - 1, h - 1, r, fill=fill, outline="")
             fg = "#8a7663" if disabled else INK
+        elif self._style == "text":  # quiet text-button, no fill
+            if self._hover and not disabled:
+                rounded_rect(self, 1, 1, w - 1, h - 1, r, fill="#f7efe6", outline="")
+            fg = "#a08b76" if disabled else self._fg
         elif self._style == "sidebar":
             fill = "#2b2019" if self._hover else SIDEBAR_CARD
             rounded_rect(self, 1, 1, w - 1, h - 1, r, fill=fill,
@@ -246,6 +250,53 @@ class PillButton(tk.Canvas):
         self.create_text(w / 2, h / 2 + 1, text=self._text, fill=fg, font=self._font)
         if self._focused and not disabled:  # 2px focus ring, never removed
             rounded_rect(self, 2, 2, w - 2, h - 2, r - 2, fill="",
+                         outline=ACCENT_DARK, width=2)
+
+
+class SegmentedControl(tk.Canvas):
+    """Compact mode picker: one quiet track, selected segment is a white pill."""
+    def __init__(self, parent, options, command, width=336, height=40, bg=BG):
+        super().__init__(parent, width=width, height=height, bg=bg,
+                         highlightthickness=0, cursor="hand2", takefocus=1)
+        self._opts, self._command = options, command
+        self._bw, self._bh, self._sel, self._hover = width, height, options[0][0], None
+        self.bind("<Button-1>", self._click)
+        self.bind("<Motion>", lambda e: self._set_hover(self._at(e.x)))
+        self.bind("<Leave>", lambda _e: self._set_hover(None))
+        self.bind("<Left>", lambda _e: self._step(-1))
+        self.bind("<Right>", lambda _e: self._step(1))
+        self.bind("<FocusIn>", lambda _e: self._draw(True))
+        self.bind("<FocusOut>", lambda _e: self._draw(False))
+        self._draw()
+    def _at(self, x):
+        i = min(len(self._opts) - 1, max(0, int(x / (self._bw / len(self._opts)))))
+        return self._opts[i][0]
+    def _click(self, e):
+        self.focus_set(); self._command(self._at(e.x))
+    def _step(self, d):
+        vals = [v for v, _ in self._opts]
+        self._command(vals[(vals.index(self._sel) + d) % len(vals)])
+    def _set_hover(self, v):
+        self._hover = v; self._draw()
+    def set_selected(self, v):
+        self._sel = v; self._draw()
+    def _draw(self, focused=False):
+        self.delete("all")
+        w, h, n = self._bw, self._bh, len(self._opts)
+        rounded_rect(self, 0, 0, w, h, h // 2, fill="#f0e7da", outline="")
+        seg = w / n
+        for i, (val, label) in enumerate(self._opts):
+            x = i * seg
+            if val == self._sel:
+                rounded_rect(self, x + 3, 3, x + seg - 3, h - 3, (h - 6) // 2,
+                             fill=CARD, outline=BORDER, width=1)
+                fg, font = INK, (SEMIBOLD, 10)
+            else:
+                fg = INK if val == self._hover else MUTED
+                font = (BODY, 10)
+            self.create_text(x + seg / 2, h / 2 + 1, text=label, fill=fg, font=font)
+        if focused:
+            rounded_rect(self, 1, 1, w - 1, h - 1, h // 2 - 1, fill="",
                          outline=ACCENT_DARK, width=2)
 
 
@@ -285,8 +336,9 @@ class ModeCard(tk.Canvas):
         self.delete("all")
         w, h = self._bw, self._bh
         if self.selected:
-            rounded_rect(self, 1, 1, w - 1, h - 1, R_CARD, fill=ACCENT_DARK, outline="")
-            title_fg, hint_fg, icon_fg = "white", "#ffe3d3", "white"
+            rounded_rect(self, 1, 1, w - 1, h - 1, R_CARD, fill=ACCENT_SOFT,
+                         outline=ACCENT, width=1)
+            title_fg, hint_fg, icon_fg = INK, MUTED, ACCENT_DARK
         else:  # inactive stays light and quiet; accent means selected only
             fill = "#fff6ee" if self._hover else CARD
             rounded_rect(self, 1, 1, w - 1, h - 1, R_CARD, fill=fill, outline=BORDER, width=1)
@@ -328,8 +380,8 @@ class FreefallGUI(tk.Tk):
         register_bundled_fonts()
         super().__init__()
         self.title("Freefall")
-        self.geometry("1180x880")
-        self.minsize(940, 640)
+        self.geometry("1040x860")
+        self.minsize(880, 620)
         self.configure(bg=BG)
         self.upstream = find_upstream()
         self.brain_proc = None
@@ -427,17 +479,12 @@ class FreefallGUI(tk.Tk):
         self._root_frame = root
 
         # ---------- sidebar (macOS Settings style) ----------
-        side = tk.Frame(root, bg=SIDEBAR, width=248)
+        side = tk.Frame(root, bg=SIDEBAR, width=208)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
 
-        dots = tk.Canvas(side, width=76, height=20, bg=SIDEBAR, highlightthickness=0)
-        dots.pack(anchor="w", padx=18, pady=(16, 10))
-        for i, c in enumerate(("#ff5f57", "#febc2e", "#3a3a3c")):
-            dots.create_oval(2 + i * 24, 3, 16 + i * 24, 17, fill=c, outline="")
-
         brand = tk.Frame(side, bg=SIDEBAR)
-        brand.pack(fill="x", padx=18, pady=(2, 14))
+        brand.pack(fill="x", padx=20, pady=(28, 26))
         self._logo_img = None
         logo_path = Path(__file__).resolve().parent / "logo-mark.png"
         if logo_path.exists():
@@ -450,15 +497,15 @@ class FreefallGUI(tk.Tk):
         brand_text = tk.Frame(brand, bg=SIDEBAR)
         brand_text.pack(side="left", padx=(8, 0))
         tk.Label(brand_text, text="Freefall", bg=SIDEBAR, fg="white",
-                 font=(DISPLAY, 17, "bold")).pack(anchor="w")
+                 font=(DISPLAY, 16, "bold")).pack(anchor="w")
         tk.Label(brand_text, text="Talk, it clicks", bg=SIDEBAR, fg="#e8c9ae",
                  font=(BODY, 9)).pack(anchor="w")
 
         self.nav_btns = {}
         for key, label, icon, color in self.NAV:
-            row = tk.Canvas(side, width=216, height=48, bg=SIDEBAR,
+            row = tk.Canvas(side, width=176, height=40, bg=SIDEBAR,
                             highlightthickness=0, cursor="hand2", takefocus=1)
-            row.pack(padx=16, pady=2)
+            row.pack(padx=16, pady=1)
             row.bind("<Button-1>", lambda _e, k=key: self._show_page(k))
             row.bind("<Return>", lambda _e, k=key: self._show_page(k))
             row.bind("<space>", lambda _e, k=key: self._show_page(k))
@@ -470,12 +517,12 @@ class FreefallGUI(tk.Tk):
 
         # update sync button, pinned at sidebar bottom
         self.update_btn = PillButton(side, "Check for updates", self._check_updates,
-                                     width=216, height=44, style="sidebar",
-                                     font=(SEMIBOLD, 10), bg=SIDEBAR)
-        self.update_btn.pack(side="bottom", padx=16, pady=(6, 8))
+                                     width=176, height=36, style="text",
+                                     font=(BODY, 9), bg=SIDEBAR, fg=SIDEBAR_MUTED)
+        self.update_btn.pack(side="bottom", padx=16, pady=(2, 18))
         self.update_status = tk.Label(side, text=f"v{VERSION}", bg=SIDEBAR,
                                       fg=SIDEBAR_MUTED, font=(BODY, 9))
-        self.update_status.pack(side="bottom", pady=(14, 0))
+        self.update_status.pack(side="bottom", pady=(18, 0))
 
         # ---------- pages ----------
         self.pages = {}
@@ -504,23 +551,20 @@ class FreefallGUI(tk.Tk):
     def _draw_nav(self):
         for key, (row, label, icon, color) in self.nav_btns.items():
             row.delete("all")
-            if key == self.current_page:
-                rounded_rect(row, 1, 1, 215, 47, R_CTRL, fill=ACCENT_DARK, outline="")
-                fg = "white"
+            selected = key == self.current_page
+            if selected:
+                rounded_rect(row, 0, 1, 176, 39, 10, fill="#fdeadd", outline="")
+                fg, icon_fg = INK, ACCENT_DARK
             else:
                 if getattr(self, "_nav_hot", None) == key:
-                    rounded_rect(row, 1, 1, 215, 47, R_CTRL, fill=SIDEBAR_CARD, outline="")
-                fg = "#f0e4d6"
-            rounded_rect(row, 12, 11, 38, 37, 7,
-                         fill="#9a3408" if key == self.current_page else SIDEBAR_CARD, outline="")
-            self._draw_nav_icon(row, key, 25, 24)
-            row.create_text(50, 24, text=STRINGS.get(getattr(self, "language", "en"), {}).get(key, label),
-                            fill=fg, font=(SEMIBOLD, 11), anchor="w")
+                    rounded_rect(row, 0, 1, 176, 39, 10, fill=SIDEBAR_CARD, outline="")
+                fg, icon_fg = "#e9dccb", SIDEBAR_MUTED
+            self._draw_nav_icon(row, key, 22, 20, icon_fg)
+            row.create_text(42, 20, text=STRINGS.get(getattr(self, "language", "en"), {}).get(key, label),
+                            fill=fg, font=(SEMIBOLD if selected else BODY, 11), anchor="w")
 
-
-    def _draw_nav_icon(self, c, key, cx, cy):
-        """Clean white vector icons (drawn shapes, no font glyphs)."""
-        w = "white"
+    def _draw_nav_icon(self, c, key, cx, cy, w="white"):
+        """Clean vector icons (drawn shapes, no font glyphs)."""
         if key == "general":  # gear: ring + spokes + hub
             import math
             for i in range(8):
@@ -545,7 +589,7 @@ class FreefallGUI(tk.Tk):
                              cx, cy + 8.5, cx - 6.5, cy + 1, cx - 6.5, cy - 5.5,
                              fill=w, outline="", smooth=True)
             c.create_line(cx - 3, cy, cx - 0.8, cy + 2.6, cx + 3.4, cy - 3,
-                          fill="#f59e0b", width=2)
+                          fill=SIDEBAR, width=2)
         elif key == "shortcuts":  # keyboard
             rounded_rect(c, cx - 8, cy - 5.5, cx + 8, cy + 5.5, 2.5,
                          outline=w, width=2, fill="")
@@ -557,7 +601,7 @@ class FreefallGUI(tk.Tk):
             c.create_arc(cx - 4.5, cy - 8.5, cx + 4.5, cy + 1.5, start=0, extent=180,
                          style="arc", outline=w, width=2.2)
             rounded_rect(c, cx - 6, cy - 2, cx + 6, cy + 7.5, 2, fill=w, outline="")
-            c.create_oval(cx - 1.4, cy + 1, cx + 1.4, cy + 3.8, fill="#22a35a", outline="")
+            c.create_oval(cx - 1.4, cy + 1, cx + 1.4, cy + 3.8, fill=SIDEBAR, outline="")
         elif key == "about":  # info
             c.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, outline=w, width=2)
             c.create_oval(cx - 1.3, cy - 4.6, cx + 1.3, cy - 2, fill=w, outline="")
@@ -567,7 +611,7 @@ class FreefallGUI(tk.Tk):
         self.current_page = key
         for k, page in self.pages.items():
             if k == key:
-                page.pack(fill="both", expand=True, padx=32, pady=24)
+                page.pack(fill="both", expand=True, padx=48, pady=36)
             else:
                 page.pack_forget()
         self._draw_nav()
@@ -578,7 +622,7 @@ class FreefallGUI(tk.Tk):
         text = tk.Frame(head, bg=BG)
         text.pack(side="left")
         tk.Label(text, text=title, bg=BG, fg=INK,
-                 font=(DISPLAY, 26, "bold")).pack(anchor="w")
+                 font=(SEMIBOLD, 21)).pack(anchor="w")
         tk.Label(text, text=sub, bg=BG, fg=MUTED, font=(BODY, 11)).pack(
             anchor="w", pady=(4, 0))
         return head
@@ -586,54 +630,78 @@ class FreefallGUI(tk.Tk):
     def _card(self, page, title=None):
         card = tk.Frame(page, bg=CARD, highlightbackground=BORDER, highlightthickness=1)
         card.pack(fill="x", pady=(16, 0))
-        if title:  # section heading, not an eyebrow label
+        if title:
             tk.Label(card, text=self._sentence(title), bg=CARD, fg=INK,
-                     font=(SEMIBOLD, 13)).pack(anchor="w", padx=20, pady=(16, 8))
+                     font=(SEMIBOLD, 12)).pack(anchor="w", padx=20, pady=(16, 8))
         return card
 
-    def _build_general(self, page):
-        head = self._page_head(page, "What should Freefall do?",
-                               "Type it like you'd say it. Freefall sees your screen and acts — safely.")
-        pill = tk.Canvas(head, width=164, height=40, bg=BG, highlightthickness=0)
-        pill.pack(side="right", pady=6)
-        rounded_rect(pill, 1, 1, 163, 35, 17, fill=CARD, outline=BORDER, width=1)
-        self.status_dot = pill
-        self.status_text_id = pill.create_text(96, 19, text="Ready", fill=INK,
-                                               font=(SEMIBOLD, 10))
-        pill.create_oval(54, 13, 64, 23, fill=GREEN, outline="")
+    PLACEHOLDER = "Type what you want Freefall to do…"
 
-        card = self._card(page, "YOUR COMMAND")
-        self.command = tk.Text(card, height=2, font=(BODY, 13), relief="flat",
-                               bg="#fffaf5", fg=INK, wrap="word", padx=14, pady=10,
-                               highlightbackground=BORDER, highlightthickness=2,
-                               highlightcolor=ACCENT_DARK,
-                               insertbackground=ACCENT_DARK, spacing1=2, spacing3=4)
-        self.command.pack(fill="x", padx=18)
-        self.command.insert("1.0", "hi")
-        chips = tk.Frame(card, bg=CARD)
-        chips.pack(fill="x", padx=18, pady=(10, 14))
-        for text in SUGGESTIONS:
+    def _build_general(self, page):
+        # One job on this page: say the thing, run it. Everything else is
+        # behind "More" or in the collapsed activity strip.
+        head = tk.Frame(page, bg=BG)
+        head.pack(fill="x", pady=(8, 0))
+        tk.Label(head, text="What should Freefall do?", bg=BG, fg=INK,
+                 font=(SEMIBOLD, 22)).pack(side="left")
+        status = tk.Frame(head, bg=BG)
+        status.pack(side="right", pady=6)
+        self.status_dot = tk.Canvas(status, width=10, height=10, bg=BG,
+                                    highlightthickness=0)
+        self.status_dot.pack(side="left", padx=(0, 7))
+        self._status_oval = self.status_dot.create_oval(1, 1, 9, 9, fill=GREEN, outline="")
+        self.status_label = tk.Label(status, text="Ready", bg=BG, fg=MUTED,
+                                     font=(BODY, 10))
+        self.status_label.pack(side="left")
+
+        # Hero command surface
+        surface = tk.Frame(page, bg=CARD, highlightbackground=BORDER,
+                           highlightthickness=1)
+        surface.pack(fill="x", pady=(28, 0))
+        self.command = tk.Text(surface, height=3, font=(BODY, 15), relief="flat",
+                               bg=CARD, fg=FAINT, wrap="word", padx=20, pady=16,
+                               highlightthickness=0, insertbackground=ACCENT_DARK,
+                               spacing1=3, spacing3=4)
+        self.command.pack(fill="x")
+        self.command.insert("1.0", self.PLACEHOLDER)
+        self._placeholder_on = True
+        self.command.bind("<KeyPress>", self._command_key)
+        self.command.bind("<FocusOut>", self._command_blur)
+        self.command.configure(selectbackground=ACCENT_SOFT, selectforeground=INK)
+        hair = tk.Frame(surface, bg=BORDER, height=1)
+        hair.pack(fill="x", padx=20)
+        bar = tk.Frame(surface, bg=CARD)
+        bar.pack(fill="x", padx=14, pady=10)
+        self.mode_var = tk.StringVar(value="dry-run")
+        self.segmented = SegmentedControl(
+            bar, [(v, l) for v, l, _ in MODES], self._select_mode, bg=CARD)
+        self.segmented.pack(side="left")
+        self.run_btn = PillButton(bar, "Run", self._on_run, width=104, height=44,
+                                  font=(SEMIBOLD, 12), bg=CARD)
+        self.run_btn.pack(side="right")
+        self.stop_btn = PillButton(bar, "Stop", self._on_stop, width=64, height=44,
+                                   style="text", fg=RED, font=(SEMIBOLD, 11), bg=CARD)
+        self.stop_btn.pack(side="right", padx=(0, 4))
+        self.stop_btn.configure(state="disabled")
+        self.demo_btn = PillButton(bar, "Offline demo", self._on_demo, width=118,
+                                   height=44, style="text", fg=MUTED,
+                                   font=(BODY, 11), bg=CARD)
+        self.demo_btn.pack(side="right")
+        self.mode_hint = tk.Label(page, text="", bg=BG, fg=MUTED,
+                                  wraplength=680, justify="left", font=(BODY, 9))
+        self.mode_hint.pack(anchor="w", pady=(10, 0))
+
+        chips = tk.Frame(page, bg=BG)
+        chips.pack(fill="x", pady=(18, 0))
+        for text in SUGGESTIONS[:3]:
             PillButton(chips, text, lambda t=text: self._fill_command(t),
-                       width=max(150, 7 * len(text)), height=40, style="soft",
-                       font=(BODY, 9), bg=CARD).pack(side="left", padx=(0, 8))
-        ctx = tk.Frame(card, bg=CARD)
-        ctx.pack(fill="x", padx=18, pady=(0, 10))
-        self._label(ctx, "SELECTED-TEXT CONTEXT (OPTIONAL)", CARD, FAINT).pack(side="left")
-        self.context_var = tk.StringVar()
-        self._entry(ctx, self.context_var, bg="#fffaf5").pack(
-            side="left", fill="x", expand=True, padx=(10, 0), ipady=4)
-        self.banner = tk.Label(page, text="", bg="#fff1e8", fg=ACCENT_DARK,
-                               font=(SEMIBOLD, 10), anchor="w", padx=12, pady=0)
-        # packed only while it has text (see _banner)
-        self.history_frame = tk.Frame(page, bg=BG)
-        self.history_frame.pack(fill="x", pady=(10, 0))
-        self.history = getattr(self, "history", [])
-        self._refresh_history()
+                       width=max(170, 7 * len(text) + 30), height=34, style="soft",
+                       font=(BODY, 9)).pack(side="left", padx=(0, 8))
 
         consent_row = tk.Frame(page, bg=BG)
-        consent_row.pack(fill="x", pady=(14, 0))
+        consent_row.pack(fill="x", pady=(22, 0))
         self.consent_var = tk.BooleanVar(value=False)
-        self.consent_box = tk.Canvas(consent_row, width=32, height=40, bg=BG,
+        self.consent_box = tk.Canvas(consent_row, width=28, height=28, bg=BG,
                                      highlightthickness=0, cursor="hand2", takefocus=1)
         self.consent_box.pack(side="left", anchor="n")
         self.consent_box.bind("<Button-1>", lambda _e: self._toggle_consent())
@@ -641,82 +709,135 @@ class FreefallGUI(tk.Tk):
         self.consent_box.bind("<Return>", lambda _e: self._toggle_consent())
         self._draw_consent()
         tk.Label(consent_row,
-                 text="I understand: on a real run my screen and request are sent to the model "
-                      "provider in Models. The offline demo sends nothing.",
-                 bg=BG, fg=INK, wraplength=720, justify="left",
-                 font=(BODY, 10)).pack(side="left", padx=(8, 0))
+                 text="Real runs send my screen and request to the provider in "
+                      "Models. The offline demo sends nothing.",
+                 bg=BG, fg=MUTED, wraplength=620, justify="left",
+                 font=(BODY, 10)).pack(side="left", padx=(6, 0), pady=3)
 
-        actions = tk.Frame(page, bg=BG)
-        actions.pack(fill="x", pady=(16, 0))
-        self.run_btn = PillButton(actions, "Run command", self._on_run, width=176, height=52,
-                                  font=(SEMIBOLD, 13))
-        self.run_btn.pack(side="left")
-        self.demo_btn = PillButton(actions, "Offline demo", self._on_demo, width=150, height=52,
-                                   style="soft", font=(SEMIBOLD, 11))
-        self.demo_btn.pack(side="left", padx=10)
-        self.stop_btn = PillButton(actions, "Stop", self._on_stop, width=96, height=52,
-                                   style="ghost", fg=RED, font=(SEMIBOLD, 11))
-        self.stop_btn.pack(side="left")
-        self.stop_btn.configure(state="disabled")
-        PillButton(actions, "Check system", self._run_doctor, width=140, height=52,
-                   style="ghost", fg=INK, font=(SEMIBOLD, 11)).pack(side="left", padx=10)
-        tools_card = self._card(page, "MORE TOOLS")
-        _tools = [("Add to queue", self._queue_add, 116), ("Undo that", self._undo, 96),
-                  ("Export receipt", self._export_receipt, 128),
-                  ("Copy as JSON", self._copy_result, 116),
-                  ("Ask about a region", self._ask_region, 150),
-                  ("Export diagnostics", self._export_diagnostics, 152),
-                  ("Next tutor step", self._tutor_next, 136)]
-        for _idx, _row_items in enumerate((_tools[:4], _tools[4:])):
-            tools = tk.Frame(tools_card, bg=CARD)
-            tools.pack(fill="x", padx=20, pady=(2, 4))
+        self.banner = tk.Label(page, text="", bg="#fff1e8", fg=ACCENT_DARK,
+                               font=(SEMIBOLD, 10), anchor="w", padx=12, pady=0)
+        self.history_frame = tk.Frame(page, bg=BG)
+        self.history_frame.pack(fill="x", pady=(14, 0))
+        self.history = getattr(self, "history", [])
+        self._refresh_history()
+
+        # Progressive disclosure: every secondary tool lives here, collapsed.
+        self._more_open = False
+        self.more_btn = PillButton(page, "More tools  +", self._toggle_more,
+                                   width=118, height=36, style="text", fg=MUTED,
+                                   font=(SEMIBOLD, 10))
+        self.more_btn.pack(anchor="w", pady=(16, 0))
+        self.more_frame = tk.Frame(page, bg=BG)
+        ctx = tk.Frame(self.more_frame, bg=BG)
+        ctx.pack(fill="x", pady=(6, 0))
+        self._label(ctx, "Selected-text context (optional)", BG, FAINT).pack(side="left")
+        self.context_var = tk.StringVar()
+        self._entry(ctx, self.context_var, bg=CARD).pack(
+            side="left", fill="x", expand=True, padx=(10, 0), ipady=5)
+        _tools = [("Add to queue", self._queue_add, 112), ("Undo that", self._undo, 92),
+                  ("Export receipt", self._export_receipt, 124),
+                  ("Copy as JSON", self._copy_result, 112),
+                  ("Ask about a region", self._ask_region, 146),
+                  ("Export diagnostics", self._export_diagnostics, 148),
+                  ("Next tutor step", self._tutor_next, 132),
+                  ("Check system", self._run_doctor, 112)]
+        for _row_items in (_tools[:4], _tools[4:]):
+            tools = tk.Frame(self.more_frame, bg=BG)
+            tools.pack(fill="x", pady=(10, 0))
             for _t, _c, _w in _row_items:
-                PillButton(tools, _t, _c, width=_w, height=40, style="soft",
-                           font=(SEMIBOLD, 9), bg=CARD).pack(side="left", padx=(0, 8))
-            if _idx == 0:
-                self.queue_label = tk.Label(tools, text="", bg=CARD, fg=MUTED,
+                PillButton(tools, _t, _c, width=_w, height=36, style="soft",
+                           font=(BODY, 9)).pack(side="left", padx=(0, 8))
+            if _row_items is _tools[:4]:
+                self.queue_label = tk.Label(tools, text="", bg=BG, fg=MUTED,
                                             font=(BODY, 9))
                 self.queue_label.pack(side="left", padx=6)
-        rrow = tk.Frame(tools_card, bg=CARD)
-        rrow.pack(fill="x", padx=20, pady=(8, 12))
-        self._label(rrow, "ROUTINE", CARD, FAINT).pack(side="left")
+        rrow = tk.Frame(self.more_frame, bg=BG)
+        rrow.pack(fill="x", pady=(16, 4))
+        self._label(rrow, "Routine", BG, FAINT).pack(side="left")
         self.routine_name_var = tk.StringVar()
-        _rn = self._entry(rrow, self.routine_name_var, bg="#fffaf5")
-        _rn.configure(width=13)
+        _rn = self._entry(rrow, self.routine_name_var, bg=CARD)
+        _rn.configure(width=12)
         _rn.pack(side="left", padx=(8, 6), ipady=4)
         self.routine_pick_var = tk.StringVar()
         self.routine_pick = ttk.Combobox(rrow, textvariable=self.routine_pick_var,
-                                         state="readonly", values=[], width=14,
+                                         state="readonly", values=[], width=13,
                                          font=(BODY, 10))
         self.routine_pick.pack(side="left", padx=(0, 6))
-        PillButton(rrow, "Save routine", self._routine_save, width=106, height=40,
-                   style="ghost", fg=INK, font=(SEMIBOLD, 9), bg=CARD).pack(side="left", padx=(0, 6))
-        PillButton(rrow, "Run routine", self._routine_run, width=104, height=40,
-                   style="soft", font=(SEMIBOLD, 9), bg=CARD).pack(side="left", padx=(0, 6))
+        PillButton(rrow, "Save routine", self._routine_save, width=104, height=36,
+                   style="text", fg=MUTED, font=(BODY, 9)).pack(side="left", padx=(0, 4))
+        PillButton(rrow, "Run routine", self._routine_run, width=102, height=36,
+                   style="soft", font=(BODY, 9)).pack(side="left", padx=(0, 6))
         self.schedule_var = tk.StringVar(value="30")
-        _se = self._entry(rrow, self.schedule_var, bg="#fffaf5")
+        _se = self._entry(rrow, self.schedule_var, bg=CARD)
         _se.configure(width=5)
         _se.pack(side="left", ipady=4)
-        tk.Label(rrow, text="min", bg=CARD, fg=MUTED, font=(BODY, 9)).pack(side="left", padx=(4, 6))
-        PillButton(rrow, "Schedule", self._routine_schedule, width=92, height=40,
-                   style="ghost", fg=INK, font=(SEMIBOLD, 9), bg=CARD).pack(side="left")
+        tk.Label(rrow, text="min", bg=BG, fg=MUTED, font=(BODY, 9)).pack(
+            side="left", padx=(4, 6))
+        PillButton(rrow, "Schedule", self._routine_schedule, width=88, height=36,
+                   style="text", fg=MUTED, font=(BODY, 9)).pack(side="left")
 
-        log_head = tk.Frame(page, bg=BG)
-        log_head.pack(fill="x", pady=(16, 8))
-        self._label(log_head, "ACTIVITY", BG, ACCENT_DARK).pack(side="left")
-        tk.Label(log_head, text="Brain and client output, live", bg=BG, fg=MUTED,
-                 font=(BODY, 9)).pack(side="left", padx=8)
-        log_frame = tk.Frame(page, bg=LOG_BG, highlightbackground="#2b1d13", highlightthickness=1)
-        log_frame.pack(fill="both", expand=True)
-        self.log = tk.Text(log_frame, bg=LOG_BG, fg=LOG_FG, font=(MONO, 9),
-                           relief="flat", wrap="word", padx=14, pady=10, state="disabled",
-                           spacing1=2, spacing3=2)
-        scroll = ttk.Scrollbar(log_frame, command=self.log.yview)
-        self.log.configure(yscrollcommand=scroll.set)
-        self.log.configure(selectbackground=ACCENT_DARK, selectforeground="white")
-        self.command.configure(selectbackground=ACCENT_SOFT, selectforeground=INK)
+        # Activity: slim strip, expands on demand (and when a run starts).
+        strip = tk.Frame(page, bg=BG)
+        strip.pack(fill="x", pady=(26, 0))
+        self._label(strip, "Activity", BG, FAINT).pack(side="left")
+        self.log_preview = tk.Label(strip, text="Nothing yet — run a command or the demo.",
+                                    bg=BG, fg=FAINT, font=(BODY, 9))
+        self.log_preview.pack(side="left", padx=(10, 0))
+        self._log_open = False
+        self.log_btn = PillButton(strip, "Show", self._toggle_log, width=64,
+                                  height=32, style="text", fg=MUTED, font=(BODY, 9))
+        self.log_btn.pack(side="right")
+        self.log_frame = tk.Frame(page, bg=LOG_BG, height=128)
+        self.log_frame.pack_propagate(False)
+        self.log = tk.Text(self.log_frame, bg=LOG_BG, fg=LOG_FG, font=(MONO, 9),
+                           relief="flat", wrap="word", padx=16, pady=12,
+                           state="disabled", spacing1=2, spacing3=2)
+        scroll = ttk.Scrollbar(self.log_frame, command=self.log.yview)
+        self.log.configure(yscrollcommand=scroll.set,
+                           selectbackground=ACCENT_DARK, selectforeground="white")
         self.log.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
+        self.after(200, lambda: self.command.focus_set())
+
+    def _command_key(self, e=None):
+        if getattr(self, "_placeholder_on", False) and e is not None and e.char and e.char.isprintable():
+            self.command.delete("1.0", "end")
+            self.command.configure(fg=INK)
+            self._placeholder_on = False
+
+    def _command_blur(self, _e=None):
+        if not self.command.get("1.0", "end").strip():
+            self.command.delete("1.0", "end")
+            self.command.insert("1.0", self.PLACEHOLDER)
+            self.command.configure(fg=FAINT)
+            self._placeholder_on = True
+
+    def command_text(self):
+        if getattr(self, "_placeholder_on", False):
+            return ""
+        return self.command.get("1.0", "end").strip()
+
+    def _toggle_more(self):
+        self._more_open = not self._more_open
+        if self._more_open:
+            self.more_frame.pack(fill="x", after=self.more_btn)
+            self.more_btn.configure(text="More tools  −")
+        else:
+            self.more_frame.pack_forget()
+            self.more_btn.configure(text="More tools  +")
+
+    def _toggle_log(self):
+        self._log_open = not self._log_open
+        if self._log_open:
+            self.log_frame.pack(fill="x", pady=(10, 0))
+            self.log_btn.configure(text="Hide")
+        else:
+            self.log_frame.pack_forget()
+            self.log_btn.configure(text="Show")
+
+    def _expand_log(self):
+        if not getattr(self, "_log_open", False):
+            self._toggle_log()
 
     def _build_voice(self, page):
         self._page_head(page, "Voice", "Talk to Freefall — coming to the Linux GUI.")
@@ -726,7 +847,7 @@ class FreefallGUI(tk.Tk):
                             "The full upstream voice-and-screen client and brain are bundled "
                             "inside this AppImage, unmodified — voice controls land here as the "
                             "Linux client grows them.",
-                 bg=CARD, fg=INK, justify="left", wraplength=760,
+                 bg=CARD, fg=INK, justify="left", wraplength=660,
                  font=(BODY, 11)).pack(anchor="w", padx=18, pady=(4, 16))
         card = self._card(page, "LIVE VOICE + SPEECH")
         grid = tk.Frame(card, bg=CARD)
@@ -750,7 +871,7 @@ class FreefallGUI(tk.Tk):
                        relief="flat", bd=0, highlightthickness=0).pack(
                            anchor="w", padx=18, pady=(4, 2))
         self.voice_warn = tk.Label(card, text="", bg=CARD, fg=RED, justify="left",
-                                   wraplength=760, font=(SEMIBOLD, 10))
+                                   wraplength=660, font=(SEMIBOLD, 10))
         self.voice_warn.pack(anchor="w", padx=18, pady=(2, 14))
         self._voice_warning()
 
@@ -762,16 +883,16 @@ class FreefallGUI(tk.Tk):
         self.brain_dot = tk.Canvas(row, width=14, height=14, bg=CARD, highlightthickness=0)
         self.brain_dot.pack(side="left", padx=(18, 4))
         self.brain_dot.create_oval(2, 2, 12, 12, fill=FAINT, outline="")
-        self.brain_status = tk.Label(row, text="Not checked yet — it starts when you run a command", bg=CARD, fg=MUTED,
+        self.brain_status = tk.Label(row, text="Not checked yet", bg=CARD, fg=MUTED,
                                      font=(BODY, 10))
         self.brain_status.pack(side="left")
         tk.Label(row, text=f"ws://127.0.0.1:{BRAIN_PORT}/v1/session", bg="#fffaf5",
                  fg=MUTED, font=(MONO, 9), padx=10, pady=5).pack(side="left", padx=14)
-        PillButton(row, "Check now", self._check_brain, width=116, height=40,
+        PillButton(row, "Check now", self._check_brain, width=104, height=40,
                    style="ghost", fg=INK, font=(SEMIBOLD, 10), bg=CARD).pack(side="right")
         tk.Label(brain, text="Freefall starts its own brain when you press Run, with your "
                              "model and key. Nothing runs in the background before that.",
-                 bg=CARD, fg=MUTED, justify="left", wraplength=760,
+                 bg=CARD, fg=MUTED, justify="left", wraplength=660,
                  font=(BODY, 10)).pack(anchor="w", padx=18, pady=(4, 16))
 
         model = self._card(page)
@@ -813,7 +934,8 @@ class FreefallGUI(tk.Tk):
             row=0, column=1, sticky="ew", padx=(10, 0), ipady=5)
         tk.Label(grid, text="For example: gemini:gemini-3.1-flash-lite. Retried once if "
                             "the main provider fails or rate-limits (429).",
-                 bg=CARD, fg=MUTED, font=(BODY, 9)).grid(row=1, column=1, sticky="w", padx=(10, 0))
+                 bg=CARD, fg=MUTED, font=(BODY, 9), wraplength=480,
+                 justify="left").grid(row=1, column=1, sticky="w", padx=(10, 0))
         self._label(grid, "DAILY BUDGET $", CARD, FAINT).grid(row=2, column=0, sticky="w", pady=(8, 0))
         self.budget_var = tk.StringVar(value="0")
         self._entry(grid, self.budget_var, bg="#fffaf5").grid(
@@ -824,8 +946,7 @@ class FreefallGUI(tk.Tk):
 
     def _build_safety(self, page):
         self._page_head(page, "Safety", "How much Freefall may do on its own.")
-        self._label(page, "MODE", BG, ACCENT_DARK).pack(anchor="w", pady=(18, 8))
-        self.mode_var = tk.StringVar(value="dry-run")
+        self._label(page, "Mode", BG, FAINT).pack(anchor="w", pady=(18, 8))
         self.mode_btns = {}
         short_hints = {"dry-run": "Plans only — clicks nothing",
                        "guide": "Explains and points",
@@ -834,12 +955,12 @@ class FreefallGUI(tk.Tk):
         cards.pack(fill="x")
         for value, label, _hint in MODES:
             card = ModeCard(cards, value, label, short_hints[value], self._select_mode,
-                            width=252, height=72, bg=BG)
+                            width=232, height=60, bg=BG)
             card.pack(side="left", padx=(0, 12))
             self.mode_btns[value] = card
-        self.mode_hint = tk.Label(page, text="", bg=BG, fg=MUTED,
-                                  wraplength=760, justify="left", font=(BODY, 10))
-        self.mode_hint.pack(anchor="w", pady=(10, 0))
+        self.safety_mode_hint = tk.Label(page, text="", bg=BG, fg=MUTED,
+                                  wraplength=660, justify="left", font=(BODY, 10))
+        self.safety_mode_hint.pack(anchor="w", pady=(10, 0))
 
         card = self._card(page, "PRIVATE APP · BACKGROUND MODE")
         self.private_var = tk.StringVar()
@@ -879,7 +1000,7 @@ class FreefallGUI(tk.Tk):
         tk.Label(card, text="For example: banking, password manager. Freefall refuses to "
                             "run in these apps. Full frame blackout "
                             "still needs client support upstream.",
-                 bg=CARD, fg=MUTED, font=(BODY, 9)).pack(anchor="w", padx=18, pady=(0, 14))
+                 bg=CARD, fg=MUTED, font=(BODY, 9), wraplength=640, justify="left").pack(anchor="w", padx=18, pady=(0, 14))
         self._on_mode_change()
 
     def _build_shortcuts(self, page):
@@ -909,7 +1030,7 @@ class FreefallGUI(tk.Tk):
                             "written to disk.\n"
                             "•  Settings (mode, model choice) are saved locally in "
                             "~/.config/freefall-gui/. No account, no telemetry in this GUI.",
-                 bg=CARD, fg=INK, justify="left", wraplength=760,
+                 bg=CARD, fg=INK, justify="left", wraplength=660,
                  font=(BODY, 11)).pack(anchor="w", padx=18, pady=(4, 16))
 
     def _build_about(self, page):
@@ -1145,6 +1266,8 @@ class FreefallGUI(tk.Tk):
 
 
     def _fill_command(self, text):
+        self._placeholder_on = False
+        self.command.configure(fg=INK)
         self.command.delete("1.0", "end")
         self.command.insert("1.0", text)
         self.command.focus_set()
@@ -1157,21 +1280,19 @@ class FreefallGUI(tk.Tk):
         c = self.consent_box
         c.delete("all")
         if self.consent_var.get():
-            rounded_rect(c, 6, 6, 26, 26, 7, fill=ACCENT_DARK, outline="")
-            c.create_text(16, 17, text="✓", fill="white", font=(BODY, 11, "bold"))
+            rounded_rect(c, 4, 4, 24, 24, 6, fill=ACCENT_DARK, outline="")
+            c.create_text(14, 15, text="✓", fill="white", font=(BODY, 11, "bold"))
         else:
-            rounded_rect(c, 6, 6, 26, 26, 7, fill=CARD, outline=FAINT, width=2)
+            rounded_rect(c, 4, 4, 24, 24, 6, fill=CARD, outline=FAINT, width=2)
 
     def _select_mode(self, value):
         self.mode_var.set(value)
         self._on_mode_change()
 
     def _set_status(self, text, color):
-        pill = self.status_dot
-        pill.itemconfigure(self.status_text_id, text=text)
-        for item in pill.find_all():
-            if pill.type(item) == "oval":
-                pill.itemconfigure(item, fill=color)
+        if hasattr(self, "status_label"):
+            self.status_label.configure(text=text)
+            self.status_dot.itemconfigure(self._status_oval, fill=color)
 
     def _log(self, line):
         self.log_queue.put(str(line).rstrip("\n"))
@@ -1182,6 +1303,8 @@ class FreefallGUI(tk.Tk):
                 line = self.log_queue.get_nowait()
                 self.log.configure(state="normal")
                 self.log.insert("end", line + "\n")
+                if hasattr(self, "log_preview") and line.strip():
+                    self.log_preview.configure(text=line.strip()[:72])
                 self.log.see("end")
                 self.log.configure(state="disabled")
         except queue.Empty:
@@ -1198,9 +1321,9 @@ class FreefallGUI(tk.Tk):
         if not hist:
             return
         tk.Label(frame, text="Recent", bg=BG, fg=MUTED, font=(SEMIBOLD, 9)).pack(side="left", padx=(0, 8))
-        for item in hist[:4]:
+        for item in hist[:3]:
             label = item if len(item) <= 34 else item[:33] + "…"
-            chip = tk.Label(frame, text=label, bg="#fff1e8", fg=ACCENT_DARK,
+            chip = tk.Label(frame, text=label, bg="#f7efe6", fg=MUTED,
                             font=(BODY, 9), padx=10, pady=4, cursor="hand2")
             chip.pack(side="left", padx=(0, 8))
             chip.bind("<Button-1>", lambda _e, t=item: self._fill_command(t))
@@ -1210,6 +1333,7 @@ class FreefallGUI(tk.Tk):
             messagebox.showerror("Freefall", "The bundled Freefall client was not found.")
             return
         self._show_page("general")
+        self._expand_log()
         self._log("Running doctor (system check)…")
         def work():
             python = str(self.upstream / "python" / "bin" / "python3")
@@ -1306,7 +1430,7 @@ class FreefallGUI(tk.Tk):
 
     # queue #142
     def _queue_add(self):
-        text = self.command.get("1.0", "end").strip()
+        text = self.command_text()
         if text:
             self.queue.append(text)
             self._queue_refresh()
@@ -1320,7 +1444,7 @@ class FreefallGUI(tk.Tk):
     # routines #1896 + schedule #140
     def _routine_save(self):
         name = self.routine_name_var.get().strip()
-        text = self.command.get("1.0", "end").strip()
+        text = self.command_text()
         if not name or not text:
             messagebox.showinfo("Routine", "Type a routine name and a command first.")
             return
@@ -1542,7 +1666,12 @@ class FreefallGUI(tk.Tk):
 
     def _on_mode_change(self):
         hint = dict((v, h) for v, _, h in MODES)[self.mode_var.get()]
-        self.mode_hint.configure(text=hint)
+        if hasattr(self, "mode_hint"):
+            self.mode_hint.configure(text=hint)
+        if hasattr(self, "safety_mode_hint"):
+            self.safety_mode_hint.configure(text=hint)
+        if hasattr(self, "segmented"):
+            self.segmented.set_selected(self.mode_var.get())
         for value, card in getattr(self, "mode_btns", {}).items():
             card.set_selected(value == self.mode_var.get())
 
@@ -1632,8 +1761,8 @@ class FreefallGUI(tk.Tk):
         self.provider_var.set("fake:demo")
         self.mode_var.set("dry-run")
         self._on_mode_change()
-        if not self.command.get("1.0", "end").strip():
-            self.command.insert("1.0", "hi")
+        if not self.command_text():
+            self._fill_command("hi")
         self._start(demo=True)
 
     def _on_run(self):
@@ -1653,7 +1782,7 @@ class FreefallGUI(tk.Tk):
         if self.upstream is None:
             messagebox.showerror("Freefall", "The bundled Freefall client was not found.")
             return
-        text = self.command.get("1.0", "end").strip()
+        text = self.command_text()
         if not text:
             messagebox.showinfo("Freefall", "Type what you want Freefall to do first.")
             return
@@ -1708,6 +1837,7 @@ class FreefallGUI(tk.Tk):
         self.last_run = {"command": text, "mode": mode, "provider": provider,
                          "private": private, "started": time.strftime("%Y-%m-%d %H:%M:%S")}
         self._banner("")
+        self._expand_log()
         self.running = True
         self.run_btn.configure(state="disabled")
         self.demo_btn.configure(state="disabled")

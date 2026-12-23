@@ -19,6 +19,8 @@ fi
 [ -f gui/logo-mark.png ] || base64 -d gui/logo-mark.png.b64 > gui/logo-mark.png
 # Bundled fonts ship as base64 text in this repo; decode them for the bundle.
 for f in gui/fonts/*.ttf.b64; do [ -f "${f%.b64}" ] || base64 -d "$f" > "${f%.b64}"; done
+# Lucide icon PNGs ship as base64 text in this repo; decode them for the bundle.
+for f in gui/icons/*.png.b64; do [ -f "${f%.b64}" ] || base64 -d "$f" > "${f%.b64}"; done
 echo "$EXPECTED_SHA  $UPSTREAM_APPIMAGE" | sha256sum --check --status || {
   echo "upstream AppImage checksum mismatch" >&2; exit 1; }
 echo "upstream Freefall v0.3.0 AppImage verified"
@@ -64,6 +66,8 @@ echo "brain updated to upstream main $UPSTREAM_MAIN_COMMIT (140 local issue fixe
 cp gui/freefall_gui.py gui/logo-mark.png AppDir/usr/share/freefall-gui/
 mkdir -p AppDir/usr/share/freefall-gui/fonts
 cp gui/fonts/*.ttf gui/fonts/OFL-*.txt AppDir/usr/share/freefall-gui/fonts/
+mkdir -p AppDir/usr/share/freefall-gui/icons
+cp gui/icons/*.png gui/icons/*.svg gui/icons/LICENSE-lucide.txt AppDir/usr/share/freefall-gui/icons/
 cp LICENSE AppDir/usr/share/freefall-gui/LICENSE-upstream.txt
 cat > AppDir/usr/share/freefall-gui/NOTICE.txt <<'EOF'
 Freefall GUI for Linux
@@ -72,6 +76,7 @@ Bundled upstream: Freefall v0.3.0 by walidboulanouar/freefall contributors,
 MIT License (see LICENSE-upstream.txt), https://github.com/walidboulanouar/freefall
 Python brain updated to upstream main commit 9c4912dd (2026-12-23);\nRust Linux client is the upstream v0.3.0 release binary, unmodified.
 Fonts: Space Grotesk, Inter, JetBrains Mono (SIL OFL 1.1, see fonts/OFL-*.txt).
+Icons: Lucide (ISC License, see icons/LICENSE-lucide.txt), https://lucide.dev
 EOF
 
 cat > AppDir/AppRun <<'EOF'

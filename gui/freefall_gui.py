@@ -35,7 +35,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.11"
+VERSION = "0.3.0-gui.12"
 BRAIN_PORT = 8765
 
 BG = "#fbf8f4"
@@ -53,6 +53,15 @@ BORDER = "#e9ddcf"  # hairline
 SIDEBAR = "#191310"
 SIDEBAR_CARD = "#241b15"
 SIDEBAR_MUTED = "#c4ab97"  # 8.4:1 on SIDEBAR
+# shadcn/ui Sidebar tokens (dark variant, brand-tinted)
+SB_BG = "#191310"             # --sidebar
+SB_FG = "#f5ede4"             # --sidebar-foreground
+SB_MUTED = "#c4ab97"          # group labels / inactive icons
+SB_ACCENT = "#2b2019"         # --sidebar-accent (hover + active bg)
+SB_ACCENT_FG = "#f5ede4"      # --sidebar-accent-foreground
+SB_PRIMARY = "#ec5a2c"        # --sidebar-primary (active indicator/icon)
+SB_BORDER = "#33261c"         # --sidebar-border
+SB_WIDTH, SB_RAIL = 208, 56   # expanded / icon-rail widths
 GREEN = "#177245"
 AMBER = "#b45309"
 RED = "#c62f35"
@@ -61,6 +70,38 @@ R_CTRL = 12
 SPACE = 8                 # 8pt spacing rhythm
 LOG_BG = "#17110d"
 LOG_FG = "#ffd9bd"
+
+# Lucide icons (ISC, lucide.dev), 16px PNGs rendered from gui/icons/*.svg
+# by tools/render_icons.py and embedded so the AppImage is self-contained.
+ICONS_B64 = {
+    "cpu:accent": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACoUlEQVR42p2TTWtTWxSG37X2PuekCRjNbana4sdEpG1671RRiz+ggxLiZ0FHfgxFBMGBOLjgL/C2dyC3oBAMIjhzJOrIkZjWiCOxaG2prdE2TU723ms50AiCg3Lf+cNaL+tZhB/RMgxQRiN5Pb6WytNd1frq4smRA1ZZeiu1543yUMFZPtK7b+4h6iCqIgAAdWGqIrwtD23f3mM/rnu5iIy7i7Z9BKUsetxhtKJTW2Iz9WnD7R6o1ucfj8EefQJPeh1MNyCfThTP5BL8bYkGOgJ4UWQMwTJh3QksERJLcEGWmx1c6a3Mzuh1MD0eG7PF3Y1+8qEWMdVaPvxnYTqeJWVwAAUVJcvgjEiIeqw540T/VGtGZ99tXeLi4Mp4Fvo+H5tCW8Kt/kp9Jg3hZd4YEMSQks1bqy7Ii/5KfabpdSofm0IW+r44uDJuY0metZBeEPA/hmBXT4yM5hLzsh0EhhgAEFRRyFisTO4vipBti2oa5GIsyTPqXmH1dFFFpURgYxn3UnU7Gb4JAG2f5POxme8Ef0xBgYnvF+7OEgDYpePDB5OIbvYYwlcn4ftEVpf78mXg348bADB/adC5pW2qoKCQkLMGjcmRp6nTq6yWBUpZQwQIKX4T0+wndHcVUkMEKGXVsmyqwjpsbhtFC15wTCG/Vlgo/9WXTcKEZdI0aEJBX2UiA4RoQTQCABQIiJjggdcqPBob0sZk8dxGah5wHPtDMdN0homCwhcqc7WVDTecEJWCSimolGKi0uc0DP1xpzangMswUcw0Hcf+0P8R6awTHe2KtHmVmRAz4FU/NFNc+6nyZp+J0+hU1vDUYsvv2FutL3YZBgCqImgZZg+Gl9siEy0n9/puv1kLSpdJ+Xzf7TdrzY5U2yITezC83IUB4Btz1pFljIr0VAAAAABJRU5ErkJggg==",
+    "cpu:fg": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACgklEQVR42p2Ty24URxSG/+qq6mm3Z4xFuDigcBEbIMLZIBCIh8BGsHVWBN6AR+ANEDvWSIhHGAkkhLIKjiIrlsDyXHybnpmevsxUd1fXn0Uw8oKN+ZdH+qT/HH0H+BqSkqTMx/37cadzEgAmw96dPOreBoA47pzMx/37JD2SEkdzONjf2lpyZsx82HvCwaCVDbof8qj3FweDVj7s/uHKCUf9zxcAoN1uq0PYA4As6q1ZM+7RJuR0yDLZI8sJ6XKWyR7ddEjWGa0ZHWRRb+2QFe12W926ceWs8OS68vV6aWavPKFKa8tCen4NkLWrlNAyEBW1np9bq8vqN7p6+c+/P+8jj/ornI1ImzI92H4IAEm0eZ1mvJpE3dU86q6ySlaS6N9rABDvfnlEm5KzEfOov6JCH+/N1DxRAV9IqVQ66i43mwufKmPgq69rVhWarSWkw84NOChblLSmeBr6eC8OD1nEO7S2fiCEkErr16WZnTNemQNAaMITejHoVIV5RLJWSr5pLJ4TAKAm+727QUM9V2EAm+U1nYOra85XetI8f2kKAOywKqpdkqzhebUKQxTx3jtT2GeeknQUCIVUQE3ie5H41hQ1KaQCBUIl6dT8qV8+ArhZxLuEoBJCSE9KkevZiSjaVACQZ9vzvpwTzjlJEFWaIlj8+SYAqGRn87QOF1Y8rSlq16iF+2cuCABgR7nG/wV+kvC0Biu3UbJa9rTPWbz3uJomb5X0g3tBw38J7cPkmW2dubieRJu/tpqnr6ZZBgmgEQRIs3hj4dTljfRg+5pq+EJ54qWzweB4IjlP+4H/uy2r5W8iHUtlm9Cace+oysd7JjPm/tbW0lEGP/DO8ij8H3VtBqvm3sUaAAAAAElFTkSuQmCC",
+    "cpu:muted": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAC+ElEQVR42o1TS2hcZRg9//s+ci2Etsa6cNWNwbjuNEnpwlUNNIy5gYpUoVgSC0qL4G6YheBW0HaGLpqAFbx1rBY3ukmMmiII0mhxX9pYmdJa08yde//H102alULP9nA45/Cdj2EHRVGIOQDr/MEMC4/WGvm5+z8VnUOBuTA9d+aX9eLiKPEw/f3vm9fGx8dZnuceABgAUFEIluf+20ufjB3Ym/w1GJYLUOYy2fo7Rkig9RTV9sRIGnfubf/zwiv5e7dWWi15tN12rNVq8Xa7HX784vzJODYfSimed87DOQ+jFYQQGJRDCCFgtEJtXb8sh+9PzS8ut1otzlZWWtL0x54NHBtKio26ckucs9q6UEnJPYjIeZJCsSh4qEirk9a7l3nARLXv7t9c9sdmTGxuZ2kyWg/d+an5xWVP9Y0si0EIghjJPSMpeVv9dmR+cbksq06WJqMmNrdlf2yG/Xqtu7e2aGolL1RV/bpHuJkl6Y2qtgghAACUlJCCY1CVLwWPiTgyn9XWLWiFHntyhfUvu+TJNQEmtJTFMNCB7cFwGwBSKfcksbk1tHUOkBdM9hqvnWYAIH+48mlDC/lRpDX+LYPnCPA+UKrZwyNvvDsAgPWisNbdJ4B8APcjkcb1r7prtXcfcO5ZYIRECAFBRPgP6OjBblLBiYQQYISEexZ2ieu9LrnwPxWSKI043/TO5h7kJZe9Q82dCmvFx/uEMrNKSApVMB7hptYaVNtNlUQ7rhxSCrhg/4RnE0pJ+vlq521vq6ucQU9GUneVkix4ctNz72xsbT8cV0o0fXBNH1xTKtHcelS+eLi5+AcCrFKSRVJ3GfTk0w9JsAgEpY180zo/sTuk1VWERr5whzydFVwczLJkyRj9eWRUL42jr5/JRr6JjOrFkbmcZcmS4OIgeTrbyBfurK4iPPUz8dqeiGLT2bw3eO7Vt87cfaLhAMDy3BdFIY6l+/tlZWc5DYvJ46e2GPFzgYXTk8dPbQGDK2VlZ4+l+/vFjhgAHgM1BaDoUjY47AAAAABJRU5ErkJggg==",
+    "info:accent": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACXklEQVR42qVTP2gTcRh933d3OROFaFtrF/9QatXcpR3UNp1E0EUE6XCl/5aCuolIwa0eZ2cRcSm6SodGKAXn4tZEVLQmorVDRYcUY9qAJr3k7ve5JAXFdumb3/t43/e+R2jAdcGeBwUAr6+ejfW01noqgfQCQEyn98s/I8vnXryp/MslABCACBAX4Nuj9pTBdCcUxAORGgDoRBGNUK4refhoNjftAaqpIXHB8CBrTuJI2z59PsKUqgbqgS/hMxPaVwDwER43SRuP6jxZU5IpbgWDJ9If1+GC9IYNKZu8YOjUt/FbDXTMfcjgb2wAeFcYSj4/uJ+XWkxeIKC/4QL4MWrdP2DoU+WqP9Ax9ykjt7pMtKzWSyt2PwC0dOeyKHUZ9HjVLwydTsWj5tKvejB9eDZ/DyWnM745ZtfWh60ZAMg5iYg40ACgOGIvFkfsRQAQB1rOSUQAYH3Ymtkcs2slpzPOSov1mRobJvNTccEWrJDTCAGgtTt3aTHIXQYASiO0YIXigknjJxGNDcXRfham7ko9rAdU/UIeFNJppVwwABRXEncvGtYkAIgLRjqtyIMKItVvfqhCZu5i/A8vLzAAEPEVAl3HLmBSshIzNEOX6ElxwXCc7aEi+A5QeZvtOCwuWK9Fj5oaa0qpVeaw8soPVd1X6gZ5UHnkNbS3S0NyDBCjqc8jr5EHJaG6WQtVnVU1u2uMhc9nzuvQwrZTubc7xiiNg5XH7ezWRK8UhpKpnfYtDCVTWxO9Uh63s83D6s0urPnqWhvx/KEoL22OJXd+5UAyJV8NSqNHey/TXuv8Bzh2SREmeVz4AAAAAElFTkSuQmCC",
+    "info:fg": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAB4klEQVR42qVTu24TQRQ9M0tsMEJRujRQAXUESGxEg4RCgfgMIB+ARLtS6nxAvsEfEdFFRi7XjUFyLK+d9ca7mfU+vDtrz6GwE1yYND7VaO7j3HvuvcAKjuPI2/ew3W5Qx/ZM+ccz5R9Tx/aw3W5s8gUAkBRLA2SuRk6ZBqqIfWahV2ahVxaxzzINVK5GjuNArseApCQpxj13v0jCC+qYpbo6Tce9A6X6e0r199Jx76BUV6fUMYskvBj33H2SgqQESQkAxTRozcuUsd+z8R/Efs+elymLadC6JQcAJNeDk3kxZeZ37aWhWycp89A7zEPvcFlltw4Amd+158WUyfXgBAAQRdFuEfs6CS7PAICuWyNpAUAWeudZ6J2v2Cy6bg0AkuDyrIh9HUXRLpLJ8MgUN8zU6PVKDwviTlzZbDatNbEtkjK9Gb4ys4jppP9RSsmXRZ5XjXnttxDCADA0y96yiffj84d339f6NUII89gSA12WCyGt53KzXD+X/1J8IvgF90AaI7oPG42d/IF+sWL5l5TwCMTr/iRltuDTWr1u0Sz+yEo++qXLsjJafxVCGHQ6FvCeqwzPBLBzF97pWEIIw6r6prWutHzSuneM2WTwNlOjNytxN49x60XaepW3PqZtz/kvWKPz13eu/pAAAAAASUVORK5CYII=",
+    "info:muted": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACw0lEQVR42qVTTWhUZxQ9977vm58YTTSGmoDVhboZqavmT1tiUSguWoRksKAb8ScKVYrQnX7zzM5SigujSVGLuojzpMb+6M4ErSYjKhqcjXZRMRgHG2MkJvPmvfddFzO2KNVNz+5e7rmXe+85hAqMMey6rgWAX3pNVePipR+VZkurACCWjN19/Oiv0S92ujNv1xIAiAgRkQDg6+eO7XeU8421tiaKbAkAHIdjzDwVhdEPbR1d3QDsa44yxjAA+e3koUUNC+vOMzsts77/vR8GZ1TADwGgqIMlcaU3J5OJzK1fj38+/vfERgAFYwyrTAYgIskN9F3QSjdNTE23rt20ewRvYhLAncH+nnN1NdXD9fNrLxBRs4ghAoAr2aMH51VX7Z+ceN66dsvekfsXD8eX554F11INzQCwOj+ee9C8QK/YsNcfPH24ZX5d7fCL6ZnuT9O7DtDNbG9NoOip7/sn2r/6uiubNbHOzlRElI6uZo9eBoBP0rs+E8k6npd30mm3NHT2yLG41lt1KPU869immFY6kUj8KMYwUCYDwJr8k3XjuLweAMq5VCTGcEypPq0c/ZLCZsWWVsz6fqCqqh+Q61oRIRHDRK79I/XBt41YZAHvkIhhoNNSOi1XsscfEYWREl7G+A8MDaGSpw2AbMN7wJblfjIe1/CLy8UY9jzvn6YEGSNg6nXseR6LMayccLFWygnJ/snJiG+UgjAoFovbyXUtkHfa21NS4XwogP53Xt4h17WlMNwRhFEwR1TuvW+8urL+Y4aKVt8bv/2uN6J8HCA30JcbvXRKBvt7Wt6172B/T8vopVOSG+jLlS1QUaKI0O8/ffdlw8K687Vzq4av/9z7hpRDbctSjsf3BWEw8nTy+UYRoUwm8//NxGWRkFRMZds6utxCYaxRJ2KtzLyHmffoRKy1UBhrbOvocgFYYwxXBuIVwJVx2lPkm1wAAAAASUVORK5CYII=",
+    "keyboard:accent": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACgUlEQVR42p1Tz0uUURQ99733fTPmb51RamNgi1Jn1m1E2+QmCRcDolirNi1atrIisH+gTVGiJP4AA6OlrmwXuglzJEEwN4XOTI6OpvPN995pMWrgJuyuDhfOuXDPOQAAPoPCBeeUI2eL1M0KVO+a7D+IulClTJX1a8a/ZABAmGrzs556G9XSHzr6AOAIaCVwJABAicA6Qkn5XlQLDkI3ESu5BybnS3e9p+/tBfaFdS4tohTBClLy1qEaALRCwZF1jjginXOUG/W+eZITTilQX88HNmicXh2mwbIPu9Q0kx5VxE7zzOp488zquCJ2mmbSoz7sEg2WG6fTT/OBDUB93RC0JLzZFLS26nURQH4gkarw1KfsYHsPAFQaNZ8fSDQUyVfaArMp9DjCE6E15U/SdkaSUfrFvrg9Lsm7reONvmTztQ/pHQAo46+7vN9yJ6ujXmeQjIq1FpAzKxjV4sXH1gu5oDK5P5RYaJ1byWT6O0Yy/R0jrXMrmf2hxEIuqEzGx9YLUS2eAATw139GDAkIqZwQxcXuLi0KJVEoLXZ3aSGKpHIEhBHDU545BTY8cAJw86iwEf+41budaquKTa89B4DtVFtV9eRa7+bdlro4wEx44OSEKpnBxEPQvQyVrtUMahTNj0tGoWgJfRIzSyCiBb9DByfhFSv+vnF2D6IeGaEYQMLLkyuHAA53B9tvkWiwIK1jWUKEpIgW/opNffsJALmBjpAUI9nB9tt1npnfK9kRkt/FSSFUDPW5CFsAxomhYrWIXK319HC+FPaYxoCLOYZvIlo9Diw8rUWMCHhOwANAASxBX0lpN7ATsRIXL1ymGAAU6kN5//nobDmbgv7fOv8BlSJDsD0jWZ8AAAAASUVORK5CYII=",
+    "keyboard:fg": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACb0lEQVR42p1Tu24TURA9c++uvX4lVljngSiQkhQ0+QQkGlKlRKJEQqki5Q8oEOELKECio0L7B0ll/gGkFJGcxHas9a5f2ZfXu/cOhbNRKhBMdaTROXPmnjsAAGYW+McqOAYAEJFm5grgG74P2H9iSilgGCUi8gCAmH+WYr/51ayUX6s8KxEIWmtIKaG1AgAIIaGUghBLo2XLQhxE36r29JCSaf+lVV85nc9uPzLwS5ESxKgQ05TBDQAgUMDETSYkYGgB+ay6uvJuHt7uIxr3j6NRLwWAxL3emc+6uwAQj2+eF64LPJ8NdxP3egcAolEvjcb9Y0MrpQCYjuNIbdAXzgCeXr3iau1H6Pf3AcCq1055erUWZelnMgiO4+xrrU0ACtG4dxT63YwHgxp7XoO5YwFAMLhYLxwUmLljsec1eDCohX43i8a9I3GXAsOyTGq1gnhm7aXh8Ky+ue0Fo+5JMOqe1De3vTQcnsUza49arQCWZRIRA4B4GCwzE7KFBokU7bYkpoyYMrTbEiRSZAvNzARmLmjGvYBSmoh4Mulc1Gr2geu69Q174z0AuK5b36jZB5NJp1kjYvY8XYw27mYL5LkOh5dbpI0bTsZI0xRZ4Bba4GSMOI4RDi8fI89v2WRBRGwAZBBRTltbEYAomQxe5FqvqTxjlRMV++WmSULIceXRk8Ey2n7OgGEIgXOrsVpOJv0PSqlL1ipIkjyXKMjLZ06SBAbReuhfv5VSPrVWVsvzYHa+/Mqj5qeSVX6zWCxMQwoiIoABFBJ3mJmRK82lUilbJOn3qj09pAch/PWYfAC2DQB2TkTJfcNxHPm/5/wbSWNsh1TRuTcAAAAASUVORK5CYII=",
+    "keyboard:muted": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACmklEQVR42p2Tv0tbYRSG3/N99978MsaqqehQOlqEDB0c2ou0i4GioBRDQXSpYhtpJ+lkWwX7D7Sg1QqC0KE3g7NOgrZFXdvNoXRQSIxGk9zc5Ob7Tgerk1DsmQ4vPM/0vgAA5rcC17wLhi6C39+cUDl7ZuT/AQZrSogGw7r76GkOAOiH41gFOvpkmuYTpbR1bmcIIaC1BoDLn4hAACzLRMXzVg+4ddwo0MmDaCQyWipX3inwT8EQAIe05oKCjgIANBcZ3MSgiiZoVaneiTZEXneUTz4LAjqLrlu7P/Rs2mC1JwV27VR6GYKyPanJlZ7U5AoEZe1UelkK7Bqs9uzU8zdF160R0ElbXz5OgvSHQ7Sa7civA4yYjyHVFD4uu9UkAETCgXVZcJtPTWQAwiFaku048sHihRACIEDFYl6QLHOwHg/1JYbTJ9l8rs0emtiwhyY2svlcW2I4fVKPh/rIMgdjMS9IgBICEADABLZcZdoDY8VAzkvsrC1t9I5M5bac+bktZ36ud2Qqt7O2tBHIeQl7YKxoucpkAgN/BQAQ9WvMzKSJNBFVN2dmJAE+Af7mzIwkoqom0sxMUb/GF9ylwLOkJiL2jcB+98B4P7riQTuVnrVT6Vl0xYPdA+P9vhHYJyL2LKkvOPrqLKY1qfdupSEWjFQapdYHoWAA1ZoPKc79SmsELBMVrwolRIdXDp2FQ6VTwfKlAYJBoHpydLQMoPw9s/BQadWslGal6+dNZcFKK5LAsf144hAAtjMLdRAM2s4s9jY2BNfPSu4cM36BUAR0/eoiCwOMKEncjobD08WSlzSa+MZmoZRfsizjVa1WN6UURJBXDwgMpTSb0vCLpfJqE7duXntMLQAiNxvrt+6lKpeh4zjyf+f8B54ZPQSedaBXAAAAAElFTkSuQmCC",
+    "layout-dashboard:accent": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACfUlEQVR42q2ST0hUURTGv3PufU9nnFLHNNKFIBThG6MgjFauokW0Kmgcdy2KFkG4i0yhggja1CZo1UqFgjZGuEtoFYhQaUVgbRL/vJkxHZ2Z9+69p4WODEWrOtvv8ON85/uAfxwCgLXsic5GbUZj51qdkPiakpGVz8uxGwkAFDy65TEfjawIE5RispWqvXHw+cKy3sFEd1OevpyvulkAKrJCbUnvvJTN9LolSSfVaH47nhcSsSCbVJSJNANAdhcgzWHVvmsfnz9VO60w1GdEbDoGU7Es0YHxj5matnwpeKYUHQcAvevEssCXMTAArH/v3g8DxcRGSEyzp/2Vocx1doiEnEsynyw7+VkHAAQgvBlgANjsWOOULxCRVAMaX2+b6FOC6LFhAYGhFeWtkdt1AFECqtDMjKk5WMsFVglS+ydmQwC9f0thB+Boo8nn/tVc7wsSYiI0tCU8VSzbJRkY0IXO8I5W3BM5EQYpj+GqRg+3T84taQAgxaNGxPeIDxtANEOKZfug9Uf6VbGrcC6d8G7my/F7EnIOznnMx6oUA0D2z1IAkLFefy+NweBamAvi+r21bGYiHMzM7VlYGQwutHj8pGSlXQTYXmRsDPV9g/P7q1QpKSJduNLT3HpocRMA8l+kEbRzggYABrJGyDmxVxnMW9b5aV89KlYrp4moRCBslJq4dTcldIW/PZGArdh97ZhceFoT8rnMQxFKiDhRpEz3+IdiTVvNBtus4NX3YHOfzxfDXPASIBagIZ30vPWKDY0QtSS0DnPBFAlVHcSltDpbMna6LkZ/JLbGV8xHjBPxmSgsR/dXInm7Y1HuaaIzMUCamWJxU87IMP7H/AIHfSqbCbTWAgAAAABJRU5ErkJggg==",
+    "layout-dashboard:fg": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACj0lEQVR42q1SPWgUYRB9Mzu3u7lsvFxiCFEk/iMqYiGKnRZiIVZapLYRC0HsRE2hggg2WlrZ2Qg2itilsBJEEERBMObnzpjc7V3ubvfudr/vGwtNooWVvm5+eMx7b4B/BAFAsjK3RcKBaTWmbK1VCfyiyc2n2WrjxoEDQK9Zvu4VZF/ey5RZPBK2ppteicZ3LAkAOPBtP4oupHH8FgTPZDkVRybOTlp91WuqhsMT093Gtw8AqXPWBsHAQZNlADAlAEBMpSSuv4lGtx1bO63XqBpP7YjJQf3mUlYc2XpwbdZamn1M4h0GAAEAqFpi9lWVAaDZ/LqJiDxlMaxqglLJT2rzl6GUWYULB8MjWbe3ukHwk4SAGQZOoN1OOBwKoOyiQeGXeZp8LAThQ2sMmAgsUndGb24QEHkK1yM6aX7Rxe3agmWmiDZtrQHY/7cUBADUaSuIoqOdlfmnYGJSCoqj417aWK6qqqRx5ZZXKOw0WaYes0fiO9tPrw6OTVYFAJgw7azxxff3GGNU/IL2VlfuFctbXqSN6pniyPi1NF5+TwRnnHOhL4dMxgAw9edTEP2yQ/21XhJXL3Xqi/nve52VuSdJff4dADAAtL4vnDP95nJSX9Skvqjajfv99vIXbVU2E2zHYxaN45KqsqoyiEMF5esesNCUs8apuosAcZKmfjQ8/CBtZMdB2vGEsNpqc6lcZmAGwO4/TQSAftL5PDS2/dFa3Y0r953aAU+hAMzw5GRjXcL3uZSEC7+n0A6HSuc7tcVnIGJSDcLyRKHXrNSMIRoojUsaV55Dte8A5xcHT/c77VcbEuBu2Cz3pSB7jTHq+UJpXL07+231NQDsErrDIqdMnpOIkLPmOTl7Ff8DPwChSlRAGQOoqQAAAABJRU5ErkJggg==",
+    "layout-dashboard:muted": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACpklEQVR42q2STUiUURSG33Pv/WY+R1PHn6iWQREhERRGVKSLaBG1SUNqF0EkBeEuMrUfiKBNUY79LFr1MxptinDlmBNRGEEUBRGtEtGZ0WlknG++e89pUWoFrepdnnM4PO97DvCPIgBI3729yotxj3UcZxbxtI455z5+lfru9QDylDvteXpdEFrRRFor5Yq2fLL1wPFJAwBswvMxv+pwvjD3GoC2lml5Q3yvy04N55WS5XV1PVPZmfcAhJmd70eajLMA0GF+YtTMFgqvdrR3bllAe/FwwBKkji3TdG62vK3tWNNCb+TetTueVhsBwACAUuRYEJHeXoU+IHWnthogrZWxjtgui8Uiz5IDJwhSFgH7UW9zUC7nFxcIAAJRqgUKKSCwrCIiAEuV9c3T+aD8Ierpq845gAhGq2wAOrO4gFg0Q0qtrWftT8rc2GC/I6Cqdd/RDID1f7vCjxBJvlVEo81jycQQkSgRRBvjtTozk58YGek1XmblOaPV6tA5IYL2jOawqLq2HzwyYQDAKtPDjiNGqzXOOTHGk9xs/lLYMPnEy6zY0xCvPpXJ5d+CwMLCnjYbyqYEAB2/PwURAEDevYss1NJD/cfSyUT469zog+v3xgb73yxaGL3fv7+6siJRDIJGEcH455d4+ejWl6LmZiq5OSgy48kbNZvaJwroA9KkfIiES2fUqsM6ZmY+SqTUfCmI1CyrvFIuzm0lreYIhPnQqVQKCi2Amf4jRAJQLAWfdnZ03lxoPB9KXIaTCqdEjILdcahzZtHC/etFpcn75Q+kUFXpt40lE49AUBBEG+vi3vRMLuNYUX28xqQHE48hCATCFb6/e75UGl4iCG23MyZijF5rnRVjDE1lZy9OSEMaAFQ2e8Fovcs6S0Ybcs49tuAu/A99B4TdQYw/QoCFAAAAAElFTkSuQmCC",
+    "lock:accent": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACP0lEQVR42n2TsU9TURTGv+/e+15fqWmkojHGBF0wKW0cGE2Mk4RZmrSP4Iabf4FDw+KqqyzKIEaYTQyjce1gtCqLUSNGqFBCKKXvvXuPQylQQE5y7nLP79xzvnMuccxEQBLyIywO5jTvAsCmleXhhY9NqUJxFu5oPE+D18P8zIDWj2MnGQDwFFsdax9dWPg814vpMeoALpU0CVkrFycvngvmnMOTdmSG25EZdsDTXDr1bK2cnyQhUippnCi9CiUAG2Hh09ZUcfH4/cZU4fnfyug3AShyWDkBQACiCm59v5l1sW06h+kh6xaBrAaAOrbtZcOykC+Mp3Pnr33YxiyE2G9FjrTSCAuuUclPHa9gM8yHjbBwIGCPMQKQgPtVKt7IpuWOtaQVNb5RGU07UHeFEuuEt40id6aLM1t70Tsurazss8B6WJzIGL7pWEfnpCWAT9Lrn5DEBKLAqIxWRCux40Mv68umK4TcTxx+7qpkLICX9gStOIiSZscSAAZTWrw93yREZo9KPOfewvEhgG4CiJjYSuPqq68bONuaANAoF+pUMnK4B4QA9ASgLEILwFP9wZgnVShCUgCTvkU6sKUz3q8BmIUcpdT+TAhITEC4BEt0Z3zCa7WYgFjHDgCD3kEyNuSl1crIUDpJYucrkZSWvk/TsdQ7GbU70DaBwvXYYfUwgch8yqh7Fv4fazwHB7KNvgQCw2QgkUD5ytcKsXUTXba7DPK7lM9nA30rsvDtfyTQAHyNaDty76+8rn8RgP8AkEYKRV9g6GoAAAAASUVORK5CYII=",
+    "lock:fg": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACJElEQVR42pVTPU8UURQ9982b3R1Ydtm4SCGG0ChR/4GJsZJQS60Vdv4BLWz9F8aW3obGxFhaYsSGAPuBsjswTOZjd97MOxY7kgWBxJO84uXde87Jue8KLoGkiAiDg4NWfaH+DACiQbQ9v7x8SlKJiMV1ICkAEPmdzSweDtLgKEmDoySLh4PY77yarrmq2QGAcNjZIMlRePwm7PcXwn5/YRQdvyUNw2FnY1K75VxB8E6RlHjY3UmDo63L7/FJ70Pkd/dIyrQLfcFWEDRFycPc8D25UwEapVJYxL79DOAlgqCJ+fmQJESEuiSSMpwgGnYIKIo8yqYdJCe93FoLabWCUlQBoC5Tt2fdvftea+6pNbkURbEW+T1PkDsAQOiC5BOtteSRvxkHZ19E5CdJmaR+3Fmv1Gc/FeORWGtjkhURcS+FbCDIvFptlo6LURSv1dt3thUAQOFFYcxhFts2yNVc28UZW22kftJM/aQ5Y6uNXNtFIVZHabpkxuMdEfv6PESI6CLPBs2luz5uxunkYx1+FyX3JtqlQ4G45Yicv6P693xzSSqIVAnk0wT/A05fzsdI0IgIARQ3NBsACH/vjx3t6HMCERjluLfD3m4791xjbcFbbF1Q8uVUHMdVTjLWbs1bsXnWm/qJ8tGtVp/bYu6XsrQAJVHjCwQ1eoICFK+i3GoFqcnXJ9bL9Q37+w9mWnOPTZpWrttXBcD1vCyJw6+N9soPkvIHAZ1aAcGB0PEAAAAASUVORK5CYII=",
+    "lock:muted": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACY0lEQVR42o1Sz0uUURQ95/s1jjMjJipBhbUpaBXkrh+4KRHapVJJ7UQo/AOixXxtahNYIGNKUCFCfFYEFoQQyTjVJqFFEW0i+kVkMaSNM/O9773bYhqbmSS68Hi89+4595x7H9EQIkKScn/m4qbO5vbDAPB17dv8kaGzeZG0RZ43tfncCJybnRj2XPeC1joBALZtF8pheO7A4Ompak4VY/0BBzZJyQbj/Vs2d0xBzJjSpS6lS10CudzR1jqZDcb7SUoQBHajcqTTaUtEmAsmXj67Oxk0vj+5c/V6bnbirYhQRFhnQUTo+z579mxv8XQ5L6JPtkpHsLL1gw0ALR+36TyWjwG8EbnxtoUX71Z835d1KyKybmUxyJhcMD7UqODp7cyJxSBjavplAYADgCTNo+mxXS3JZI8yhsawNxdk4gLaFZmijfCgbVt8fu/a8I/V1SzJNwBIAFiczfTFY7EHYahoRAoi4pF0GyakSIae6yYcx8ZaMezdPzAy71Qq8FSk9fuCpfamxMRVyS0g4UYrqwUCQEsqISiEjtMUJqIQIpCHEDMKoEIAESdU0fKhwdHv+HfkAWDhVuaVbXFntQcAKRboVsYzawEDZiP00tKUMzf3WdsWY4BEdR/pf8P3fak9/yYgjRhFUshBXdn/Xt3dI4qkaKPLAJ0aC1Ce7XY+nrnUnnJTKiqXJEol6io5qwUWk8bCmnaaYt6OSOlP6wSEuel53lFtkl+Kog1jLkWFdQRRzKUTQayYZXmuA6V0HwBQBCQh2ekru5tTiX1lFXkGBlZDe6p3MdcJfxbLuZ7jZ16LgL8ASCU0azz5uSsAAAAASUVORK5CYII=",
+    "mic:accent": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACX0lEQVR42nVTQUtUURT+zr3vvXmJU5OQE4aVoCQ9zUQoXM1sgqECF/FQnEW0SRChf5AMBP2B/kAbIdxWBK7cFAaCEs5kTlhSIKNjM844zDzfvafFzJvRnM7qnnvP+c53zncu4awRAN5+fM2OHHfeB4CCWX7f9/pnNXj7N7hp3PDzyTthyZVPIUPcBICa0hn2QuMXF1cPG0lNEHGqdiwmCWDooznToL6S74+WfH/UlKJXm7VZAhixmDyZcgpgo3uv4dN4xecv0YX0WnQhvXbk6bcAPwIAxE/3a5x0hhbTXoNiVTAsnq8X2P/GIYAEAFBq2W/LgF3IX5NOLwBoQIDAlIKmFDRAzZ533IEr7KLZhmDXlQCQN52JLktucKI/RIQag2Vr0iyJufb74VhHl21n8qYzUS/qSoFcjgCAGVEFhPEh6xHYgMZxoAoDFQ1YPWOrVQ2EmREFAORyJE4IWpZAFa4rGPgjBfUEchlC3BaEdaRdMkBVEMqtIcbjGsvLkAatW5LsXZlJ2Mp/aVrWk0JyaE0D50xJAx5zYldnEpcMaVeJ1uuKxHWd4jwEpaBz085Sh5R3tw6LVy/bdqTTsJ4rYnVQUS+KyioOnOedilIr3Qsb94KclgoM0hAzglAajFzIGsIY3izuz2UL+WfhkLg1GOEsEcoaYoa5tcHNQ4C4PXnjerdlvQpJ8aDgKQ2wiliGWVP6Xc7z5vrebP4IYs/8omBxAKA0NeIcJIc/HiSHv5emRpx2MW2N5yH46ZgJAHvTztLe9NBK/T5mtEum/4EAQG7LGWdSKtr/9XN9jc/S/gsdc/zI9vCjNQAAAABJRU5ErkJggg==",
+    "mic:fg": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACM0lEQVR42n1TTU9TQRQ9d15pSdMqSAyCQJCFGwiRlRo3blwRQoKJP8L4G+zGn8TOhaxMTLrAmNqgaSrYz7R9r4XOvI/2zXEBLVWKdzWTc+6ZufeeC9wMAQCWy7PBefMgOG8elMufZiexW4OkkBS223dMt1Gg75K+S+PVv7tu6e4In8xRf0scOSJCDf+dk0g+0oHZ0YHZcZKp1aRNvhURAkfOrQKFQksBgAieD3z9LTO/cpyZXzkemItDEXl9yXqJWwW2tt5ElwIqEKWSJBVJBeWkALkSl+FUAZJOp/JzFQAsqQBQRKyIWAAc8dpnJw9JjstQo4vpVPaz9xYKJFMgw0kSAEcEIavVdHZhoWg6lf3Ro2o8GiWLysZZAJFSKkFwMO44aWhtEsvLgbI2CyWLo7FelwD26TgBAEVLz3ESy5ddB5xE8glEfQUgcBIBwf7k7BUAhG5jm0PNXr2063v19Uh3oqBXP/a92kmkXWvc6lqvXtrlUDN0G9ujXBkfRGy/dfZxJp15an6cruHB3Fwmk3lPO4z72v0gzaiXfrx2NjDmS+b+6qtRzvgXJKXbON2I/G514HfbulXZy+fz6Wo1n9atyt7A77ZD49W6jdONK0eqf2ycUwDglYvrkXEPGfepO5VYd6oR4z4j4x565eL6JHfaLoyB8KK+6Xu1z6ZbK4UX9c1pnBtOFBFL5hTJmVR2qRDbWNvYtlPZpQLJBJm7rvv/W5lTJNV589cL3f79bGzpKfEHV1d19WDyl+UAAAAASUVORK5CYII=",
+    "mic:muted": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACkUlEQVR42m1STUhUYRQ99/veezNvTGcixaYwaeGmIUkKQjAYKcHaGAizKQhXgontija9eRC0qYUbSxe1DN6EiwoJDHyDoQwYKCVCKGWhmdMP2jjzHGfebfHURp27u9+953DO+S7hYBEAHntm+P3B8BUAcNa+j7R2mc7ObP/ybjEzgQipkf5KzvknVVU5BQD5rcLcRhHNl2Ld62AGEe2SiFIC245LAriwofZqmnLScXJNjpNr8mlqnR+FHgLYtuOyFLOHIJ3e7pmasznnQ0usd7ol1judyeZeE4nOMnb3EsRiZt4zxo4goTEbgtkQUpAP7O22tpqFsgSWZck3zx/WeQogmMFEpktkuuD/wb21Hh23LGvXhuDtJkzpjuqKw7OfRvp9ADYZLEuSlkTYnHo5GAj6QnNhSncAAFuWFHbNLHm2qdZ1ubLhcl8eghQAW8xMAOACWZehvXq/7LiuW8lEtQBg18xSaQYZKchBIiGY8UdR5LGd71JV5QwRZiKRCClSOAAyOyAlasMFAJV5RtNU/1hmpV3X1QeaVLsmhwen2WVdVZQGRXJ7dWalXdNC/vymMwMAURuuJ58NQWS649bAqK77z3+bXzwROhoKBfwV95hR/Jldu7+1pazVHQl+zTlO6kKsp20H41mIb1+hQLck+lvfUD+vkH76x+pS72p66VZQCTTW1wTnBSEDgW5mJsQ9CxIAzGSSAYgbN2//vtoWHQ7ovsZAwGdI6bur64fuVFVVXC8W3bHVX+udF6/1fQYgWk3TPXBVhmHshppKDEUmXjyemEg8WUglhiLldsqWYRhiampQBYBxa2D0nTWQ8nIaU8qB5f6HZDLJ4fBZ2HaUFj9WLoAx8jRxbjke/8JmGdn/AOC+GAkBoqSlAAAAAElFTkSuQmCC",
+    "panel-left:accent": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABjUlEQVR42tWSMW8TQRSEvzmfT4hYEYrtkobSsUSFBJULJDqaSEZyfgRUqY1LEAWI/0AkItFDA+7oQEBc5CfY5xCBTOTz3Q7F2dhCNISKaXa0+3Z23uyDf4QMotuqnlV1vxJFN+YhAAgrIEcRENb1TqTt3H67s/BTjkaLWOBprAc7l5PH01n2WahAbscVxXnBxwAS2Mt1YVSvJY/SWRaa8CQGKODW9Ef2qXF4fB0g3W+/KIKvNQ6/3PyT7Umv/Rqxx0pAYoFV9PtED4H0xJeQEveJgHUXo1ZMa5SnJ/4mqLM8LHsGDQYEDQhlNFDyck8DAuNmyU0MeFPgr2CVly8ssIn/VEBGKx6vcgH8skulO+4oJRWW3OnEx6NJ5E4zvFvWu4tTkav8uaWAFSNX7h1RwJBxr32OmGs4zH97PC8HSdvG2YYDv69vJXuT/d03WN+RbwttTXq7r9DSnwDLQK1Rq95JZ9lBaQlE7mdns8xJpLt54IqtD4ggcfXXmFmWII44P51lB19P58/NOosL4yc00Kp4zLbbqwAAAABJRU5ErkJggg==",
+    "panel-left:fg": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABj0lEQVR42tWTv4pTURDGf9/JvcHEJUhEUGJhk87WBxDBzsbCx1gr65BSsRB8BwuLbay0iZVsqeg+QRIs8mcX994Nyb33fBa5wSDY7FZOM4dh5jdzznwHrmiyLThJ12fdw9BoPNhsNiAJOyKFAMRdtu20mXaqyqPWjdtvgCKR5IvF5Hmre+fV6nT6XaIC7qfNNCmK4qstSTaWEC6LUu1u72W+nMaDm3dfA5DNxkf5YvJt1yhbTt5dLKfH/xr7fDH+mM3HXwDC9iIU4MqDQbAdMNdsmraD7aT2wf7RtAdB0b8kmnsACZCGwygpAq7DEYiS6vgsSsOIlLjOCZd6em+LLw/Ys/8VILQ7JjuFIWy/b8At5Uu0VekogZNgjyKfAe4ltp3Px6W2m6sBUgI0pGcVQDafrCyvpYflX73LWkgdzOYPAI7b3d7TfDH5JDiP9iOh69lsfBSCiNGEoO2scNDu9h7n8/GLvc9Euj77eaik8aQqylaMziWicQcDgoCMRJomq6KsPkxm2dt+v7+56hL4Deu0zrSkSHPHAAAAAElFTkSuQmCC",
+    "panel-left:muted": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABpklEQVR42tWSvWpUURSFv3XuiQhKUDNDgmBjq2AlKCgkCHY2wcw7pNEq9eSWioUixjewuAP22ozEEewU5b5CNJkZRVMEM/eeZTGZ8QcbTeWqdrH59t5rbTikZFBZFDNfsuGtLMSL1WiEhYAkFH7pth1jnE3J3dl08v65VmsUBe6Fwe35U3N3twef3luqBedjlsVRXb8VlpFly5KrutJCs3HnQ3+YBPciAInL28PP766srF4A6BUbT+qqPnu1tXrpT2u/LB4/Q15mCiCMnFy32+2wvg6vOj5qdMRuB14QWCSxDuUKsdOhSvhrhuYAwoETQijP8yTlaWwNSHlikSTlSXme+n1SnucpQLTtH4C/lMGTOhw2xv8UINCkHsdoGeyiKLJmsxQDJFvdbjuWJaHbbadJf1EUTgyqTNIUIBwJylo3W/X4kR7tGX1bWsqr34ZXB480a7w/BRi/XmjMLfc6G8+xdi1fEzq2WWw8DYJkCBpvajh+er5xfWtnsAYQDSppPNjuDx2zeKOq0wnZbyyS4Iw9OVhGYiaGvY87g7Xdrf2H/smLf9Z3sCPHut87MisAAAAASUVORK5CYII=",
+    "refresh-cw:accent": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACoUlEQVR42nVTPUyTURQ9973vK39VoAWEYIySINJSMSEsmsikMWHl46doXAwDm4MbSenioFF2jIOBVOAbHJSQSEz8SZhkEVqCMZEY+bMt1gS08H3vXYe2CAbO+O7Nufeecx5wAAwQW5bEMeAIBEcgDr7RfpFBRGAA2AqHQkUC4V2tG0gICOYVFrArxhY/AkAqHBwixq7/efwh5ScLAvRXK1DrL5YjzOjRmlcVIwUAJHCm3JS+rOL3v7LuLY8hnhDx2apYvMkorLSWuFR9skS9MYQIbLvqelVscfbg6lvLrc0lRTzm9cgPmnlTAesAIJCwiKLQhumMGFI0pf64V6rGF2cL905ZkECHYOnW7zqY0OBTFSVmOwAXAATZtkr3NgcrTaM/s7PXdXoyPscDbSZFoYcBdNtQyS+b1WBMM/F9lznjuHoHQHpfyWRf8PFWuGUVAHIT/4lbwPrNizV8u7UiEw5V8mDAy/keyhO8I6Jaf+NiM4IgWNAFR45Csi94TxDIH4s/MHJC4JVmBkWhj80Ag2BD2DZARHeYkQSQI/Cdjz9CMlCaCYcqy03BG4o9deOffhwKDAFTVk6TdB9OaPB0fjiQ/hwcc3aMTQd66aerUqZWqz/6L9QBQCRvMw+0Gd021JoVuGFKqhOsn+4TMMgxTVlqEFULYAiEzm9lZSm2LDmcAHEEgkbnne89wcs+rzmzq/UL/8RSnC1LGvkL1XbW3RBEZAh0qz35sq1uXtHo/L4mqd6Wa95i+dpROqEdHpyyLImAzZTP9lvNqFba7fR6zGfFUl797eitPa3jBLApqQGgeiJMprPq7jk7sREBRBTQRu4EnjFAsmZyeQVAR7I/2G6CukwpGjWDBDDnaMR8sYWFgi7Roxw76rseqluW5P9C9hdtWjB2FebGGwAAAABJRU5ErkJggg==",
+    "refresh-cw:fg": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACcklEQVR42o1Ty2pTURRd+9ykraWFVvukUvBVB8WRFEQRB1Jx6MCROOwvCA6E0mmF+gWCE7Wm4EgQcWIdONBSENtRK33kJjdp7k3ifSS5z+UgSZsWFTecyTnstddeax2go0gKSQ1/KZKKpOq8S3U2iwgBxE65cKWnO/UgCoLzogCB2hVqKyKyBgC1sv4EhN975uxT1WyeVyLC4s7GWOCar9Mp+R4FwcMkjqfiKJ6K42Qu3d/zLfSs1XLu52Qc8ybBuWO0bDs/HHjlzcS3WTdzsyep+44xHdar675d2GtUjK+uqX8CAAVARCRRjfiZaF2XnVLxxqmhiY9t4EwmowFQoZ9MxI36cpJwtHtgeEaE0eEE3zKmGdn0Cjv3WhPTADA/P99c8WB33LX0sFExItfcLzC0Xc/MvjkEcC19qVbJ5ZrNGQ2AnHTAMbZHyMpAtbo3SLKPpBy5QF5lQrdtEUmIHMfoH7940DHwkYIIgMUUACiRd2iKkfwjAwJAraysAOAcyRKAxU4n+pr0KgOOsT3yBwxprYdaWc+7lr50pIGZfRmHtuea+4VGJR+5lh7yYHf8mJAtYav5rbuhc0DfMqaPBCplX5Ax69V83Kgaj11z787a2lqapNY6CgB+FbeuR75L19LftkCbsXes7PPAMw3fLhYCz1r3HWP6ZObrZm428W36bnnTLe6MMZPRSCrVTJNcCLxauebVrpF0unr7Nhp2seSa2c+epa827GJWurQPURgsV0v5232j5wrY3KSIJCkAYML3KqVpgyOTuwBuedX8jBJ1P51OXQIhStO+JH70quv00I+2LrKwkPzXdz3xrrUD1K7fxre1ibjDkLMAAAAASUVORK5CYII=",
+    "refresh-cw:muted": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAC50lEQVR42nWTT2yURRjGn/ed2aW7ZcWmdAV6MSRotHoSLpZKE/6EBGNI2P2IGkkMBNpejAe5aDL7XTyUIOGyZU0aYokE5oOQKITEhkRd2oPZ6MFUjV64NBTdQrWl++fbmdcDrC4QntNkkncy8/x+A3RERMhaq/CUiDFsjOHOPd05TEQCwM3a0qvJNeqdRtzazEQA0S1mH9H+kQoAzFw684kAje25kRMaAIwxTET+6tnxDRt6e0+1nDvYjFvzXqTqRcBEu9Kp1PHKV5Pf37u3/J73fogIzwM4oY0xXCgAOwcm+7pTdEMr9XItbu4Zyo1Ot29njOFdr/S/1J1KnMtk0mXx/o4TuQ0AXBgYIKLQQxqnkkn9YrW6NDh0YHRaxLCIYWvzanh4mAlxf73evCAiz/X0rNsGkRYAMAWBK0efD6zLdL9brS7ldh76YLZSKSWIQl8oAEEQOb77ex+Er4Hl09i5pVq9cR+MRQAgACjb4mfMfHAwN9JvrVVBEHgA0tn2zFQxm86kmiurNXph0/o4O5y/T0TykAK9JiIrYgwjD4gIiOgRhIOHxv5sr29eKn70R3SGAIxrACCWqwBAYegRPsUBEQIijqIIEDoCkr8AjDMADB4YPbmld/1E+ctiz09Xzj47M1XMPn4AESGKHnQCICOCHwCAH4px7vbq6h1J4Neab1Sli+a/u1za2EYIAJVKSQdB4KanTu9NJPRGkJ78z0QviFNda9Kr9UaXED4GuR9/q3K1rbUYw7T1WHxj6vTr2WzP9b+XV64M5cfmxFrVVtn9s7yywESktQqco6+PHp13RMd8+wllO7H7mbXpbxrN1i+x+DFr86owNycEADejiW+d+D7veN/atP4imUi+UavX78YtPwcS0VptJlC/VuriwuLih2++f3zBGMNhGHoNAAK6rkipHW+P3AKwY+ZyaRsT5bTmLSIgxWq25d35rW8d/rndSxiG/glUxhiWx75rZ6y16gHO//Mv0m9URyUmnqkAAAAASUVORK5CYII=",
+    "shield-check:accent": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACqElEQVR42m2TzWuUVxTGf+fe950PM0mQJBJabDeBkvkgYsRdHYoEWmjqaqyZEQIq3WSjq2yEiQtRN4L/gK7SpmYjRepCKLgKlGY3FUy7ihB0JhMm1Uwm77zvPV3MTL7wLs99nnPPfZ7nQPdoGaP5vKflvNer1Uq5i7VS7uIBJu91MJheTfjEqf3wVX9s0L834HtzANtB9LAdCxZGHr/5cBwrCiKg9R8zp+MxOxVE0XnPmIIR+lsR8wo7ScMjB7uBc08T1v65F0Qvh379+62CiIJQSPt1X1YHY172YxCtI/osjMIHI0tvNgDWCxOf9/tuHvRSKma/2A7CylBbJ1l+3QZgszQ20CjltFZMzx0eTwsFq/kDTQBqV9JzjVJON0tjAwAegMathi1VUdME0O8nTzCZCmDZyTJRpZBODVvTN7pUeS+Y3VBVNWF1v0FXTUGdByDPV5s8P3j1dNz+ETi3DUypIWY62nGkAYATYwDqxexdgH+2Wg8yw8lF68nZdku+6/wLVQF3fAIA03XXwYnhPv9m2nJDIPnfnvt6dKmy0rWtnfCEnRop4KMBCKqpCAiciqdlzMjPlVv1neC+J9JsBO1zo79UVnT2y4SWMWokGTgNTsW9TibK3VRtFrNr1ZnMCwD9adIHKIAFeFrA9mrVmcyLWjG7ts/t2VQtZq67a2d04/L4BYC1b8fiCqL5vPdXl7xxefyCu3ZGq8XMdaDDVRAtYxSkcTW70pyd0K2ZzPTxyG7NZKabsxPauJpdOcyRjrDIQhkpvR4b+iyRXOyLe1Pbu+HvQSS3cSoxXxcGk/70h73w5bvWbmkx/W994Q4qoPvL1NuJTjLTs3Gx8wjjVoTI6XqoeufkYuUJoIexR7bx8AXAVjF3ybNiV9dP/vbNq1ehdCw+gvkfKd0ofrMbmjMAAAAASUVORK5CYII=",
+    "shield-check:fg": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACaklEQVR42n1TS2sTYRQ9dzJJk/QFlmqxLVrwD1jEnd2ULlwUQehasO660ZXLrARduKj4F9xkKUihglkGpLsGiwGridN00slzMpNvMjPJcTFJrG3x7u7jnHvv+e4HDI3MaCR1kvoopprGumoa639rojyZ0fA/s6yjaa9tvic9kh5Vq/rWso6mr6oVkiIi7NaN5UQ6ueGr3n09Ht+CFpsOVPclBG48mdrloK/6QZBNpJJf/a73OT239JukgKSQhYTbMA4Z2lSt05JqmbuuVbo56uKWvy96bfOdap2WGHboNoxDspAgKdFutdpMr23StYyd8+ORjJ3XBAA6lrHTa5tkrTYDANqoMgxDUtCN3JP0EEgRCauFwlTH/HEDAESgwjAkSALAmF1EhENfZLF7vuvM8vyXfui3AWyIICEiMsr9M55goAGAWzdeAcBJ3Xhze/HOB0h8NQzCh+PFCGAw4CWC8e5AevLa4vNb8cQzQFLKbjyYXVjJR3AJJtJJuJ3OFAAn0sD3+wR8iOgktam5pRfd+slrTde7qtm6N7uwkid/JklqJFJBz/cnryc7AIBMJroqp2YUO1ZpbzhkHACyW1sxAMhmszHyIB69QmnPqZWLYyyZ0yOC8japaFeO1wCgWCxORDdCnQcR2K4cr5GKTq28HTXK6SAh0WgUz67mQ9Wi2zA2L+riNozNULXo2dX8kFgjISNdJcOMZleK8z2nvk/2qWzzk3Nm3HXOfq32bPMj2WfPqe/bleJ8Jvp4ggtXNw44DeNJ4Jx9Cx2LA1Wn71gl1Tx9CkQdL4GvIgEAzzYfBW7tcS4X6QSRSzV/ABDGsSUZoEcFAAAAAElFTkSuQmCC",
+    "shield-check:muted": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAC4klEQVR42m1TTWgTYRB98+1mkzRpo43Vg3/gRURPGlSw1gQpqFAVYQ9axItQtRb01IuwyUG0B//A/qHQg4qwFasF60HrtlStlaoXc/EkVfylv2mSZne/HQ9NqlbnOPNmeLx5j1AswzBEPA4BxJFIJFwAeNHdsRsAdugn+gHAsiwVGMDAALxUKuUBAOE/9fzmzXKlUl6oCIcaAWA6k73sKUqy+uDxzGIsMTMREQ/ebV0dDPprbcfe6lNVXVGU8rmC3czM2YBfu+Z5Xt5xXVPzaa/z+cKTXYcbPzEzETNTurvbN0Xjb8pDZZuy+bkxEB54c3ZL9ZGmLwDw1Ly0MiTCzUw4EAoG1mSyufdLOLplo647BACv+m5V8Fx+2pXu6Z36qdYSPdM0laqqNCUSKbfUG+pua1QV9ToFgpHt+47OCABw7QJLKVkw5wBgtLezzLIsNZ1OcyKRcs3rRvjpw6srAAAe8lJKdu0CA4C6IAYRSY9VAIjtb8j9KdTalaueOQV3GkAtCaERgbg4U/9SlBQBAENm+3kA+Pj1W8v6tavvaJq62XbcvQDAzAwQHLuC/znw+xDKViyrPKNp6nESFJyazOyM1zcNF//m+DUNTuFHGMCsAICAkJIBG0QqG4ao1k+e/f5z4qKqKLmpbC4Wr28atqyuABuGABC0XcdeGqnILDhwnnbbh0Gz9TEAjI52+gBA13Wl9I1Sb9BsfTxktn0o7Yo4IOaJc0s0EtnTf/tKTSzW4PT1XfObpulZlqGum5wUsViD03/7Sk00EtkDcAsAlHbJMAzBYBrpuTH87lEXv7zXUbdYl5f3OurePerikZ4bwwymInOiorKUTCZp25rK6PKq0J3ycKh2cmqmT0p5zpWSNE1LRpdE6mZmZ5/8+JmtHxmbGE8mk0xEvBCmUibm3dZ5zO9TmgHeIISA9Lwx1/NSOw41dBU/uYD9K41/DgDg1f32A0JRlezbz72J1LydF2N+AeYfXIwQkFhNAAAAAElFTkSuQmCC",
+}
 
 DISPLAY = "Space Grotesk"
 BODY = "Inter"
@@ -402,6 +443,11 @@ class FreefallGUI(tk.Tk):
         self.language = "en"
         self.text_scale = 0
         self._onboarding = None
+        self.sidebar_collapsed = False
+        self._icon_cache = {}
+        self._tooltip = None
+        self._update_label = "Check for updates"
+        self._update_state = "normal"
         self._build_ui()
         self._load_settings()
         _dl = deep_link_command(sys.argv[1:])
@@ -452,15 +498,17 @@ class FreefallGUI(tk.Tk):
             e.configure(show=show)
         return e
 
-    NAV = [
-        ("general", "General", "⌂", "#6b7280"),
-        ("voice", "Voice", "◉", "#e5484d"),
-        ("models", "Models", "▦", "#3b82f6"),
-        ("safety", "Safety", "◆", "#f59e0b"),
-        ("shortcuts", "Shortcuts", "⌘", "#6b7280"),
-        ("privacy", "Privacy", "⬢", "#22a35a"),
-        ("about", "About", "i", "#6b7280"),
+    # shadcn SidebarMenu groups; icons are Lucide names (gui/icons/*.svg)
+    NAV_GROUPS = [
+        ("Platform", [("general", "General", "layout-dashboard"),
+                      ("voice", "Voice", "mic"),
+                      ("models", "Models", "cpu")]),
+        ("Settings", [("safety", "Safety", "shield-check"),
+                      ("shortcuts", "Shortcuts", "keyboard"),
+                      ("privacy", "Privacy", "lock"),
+                      ("about", "About", "info")]),
     ]
+    NAV = [item for _g, items in NAV_GROUPS for item in items]
 
     def _build_ui(self):
         style = ttk.Style(self)
@@ -478,51 +526,11 @@ class FreefallGUI(tk.Tk):
         root.pack(fill="both", expand=True)
         self._root_frame = root
 
-        # ---------- sidebar (macOS Settings style) ----------
-        side = tk.Frame(root, bg=SIDEBAR, width=208)
-        side.pack(side="left", fill="y")
-        side.pack_propagate(False)
-
-        brand = tk.Frame(side, bg=SIDEBAR)
-        brand.pack(fill="x", padx=20, pady=(28, 26))
-        self._logo_img = None
-        logo_path = Path(__file__).resolve().parent / "logo-mark.png"
-        if logo_path.exists():
-            try:
-                img = tk.PhotoImage(file=str(logo_path))
-                self._logo_img = img.subsample(4, 4)
-                tk.Label(brand, image=self._logo_img, bg=SIDEBAR).pack(side="left")
-            except Exception:
-                self._logo_img = None
-        brand_text = tk.Frame(brand, bg=SIDEBAR)
-        brand_text.pack(side="left", padx=(8, 0))
-        tk.Label(brand_text, text="Freefall", bg=SIDEBAR, fg="white",
-                 font=(DISPLAY, 16, "bold")).pack(anchor="w")
-        tk.Label(brand_text, text="Talk, it clicks", bg=SIDEBAR, fg="#e8c9ae",
-                 font=(BODY, 9)).pack(anchor="w")
-
-        self.nav_btns = {}
-        for key, label, icon, color in self.NAV:
-            row = tk.Canvas(side, width=176, height=40, bg=SIDEBAR,
-                            highlightthickness=0, cursor="hand2", takefocus=1)
-            row.pack(padx=16, pady=1)
-            row.bind("<Button-1>", lambda _e, k=key: self._show_page(k))
-            row.bind("<Return>", lambda _e, k=key: self._show_page(k))
-            row.bind("<space>", lambda _e, k=key: self._show_page(k))
-            row.bind("<Enter>", lambda _e, k=key: self._nav_hover(k, True))
-            row.bind("<Leave>", lambda _e, k=key: self._nav_hover(k, False))
-            row.bind("<FocusIn>", lambda _e, k=key: self._nav_hover(k, True))
-            row.bind("<FocusOut>", lambda _e, k=key: self._nav_hover(k, False))
-            self.nav_btns[key] = (row, label, icon, color)
-
-        # update sync button, pinned at sidebar bottom
-        self.update_btn = PillButton(side, "Check for updates", self._check_updates,
-                                     width=176, height=36, style="text",
-                                     font=(BODY, 9), bg=SIDEBAR, fg=SIDEBAR_MUTED)
-        self.update_btn.pack(side="bottom", padx=16, pady=(2, 18))
-        self.update_status = tk.Label(side, text=f"v{VERSION}", bg=SIDEBAR,
-                                      fg=SIDEBAR_MUTED, font=(BODY, 9))
-        self.update_status.pack(side="bottom", pady=(18, 0))
+        # ---------- sidebar (shadcn/ui Sidebar spec, dark variant) ----------
+        self._sidebar = tk.Frame(root, bg=SB_BG, width=SB_WIDTH)
+        self._sidebar.pack(side="left", fill="y")
+        self._sidebar.pack_propagate(False)
+        self._build_sidebar()
 
         # ---------- pages ----------
         self.pages = {}
@@ -541,71 +549,199 @@ class FreefallGUI(tk.Tk):
         self._show_page("general")
         self.bind_all("<Control-Return>", lambda _e: self._on_run())
         self.bind_all("<Control-d>", lambda _e: self._on_demo())
+        self.bind_all("<Control-b>", lambda _e: self._toggle_sidebar())
         self.bind_all("<F8>", lambda _e: self._confirm_answer(True))
         self.bind_all("<F9>", lambda _e: self._confirm_answer(False))
 
-    def _nav_hover(self, key, on):
-        self._nav_hot = key if on else None
+    # ---------- shadcn sidebar ----------
+    def _icon(self, name, variant="muted"):
+        key = f"{name}:{variant}"
+        if key not in self._icon_cache:
+            data = ICONS_B64.get(key)
+            self._icon_cache[key] = tk.PhotoImage(data=data) if data else None
+        return self._icon_cache[key]
+
+    def _menu_row(self, parent, key, label, icon_name, command, tooltip=None):
+        """shadcn SidebarMenuButton: h-8, rounded-md, icon 16 + label 14, gap-2."""
+        collapsed = self.sidebar_collapsed
+        width = SB_RAIL - 16 if collapsed else SB_WIDTH - 16
+        row = tk.Canvas(parent, width=width, height=32, bg=SB_BG,
+                        highlightthickness=0, cursor="hand2", takefocus=1)
+        row.pack(padx=8, pady=1)
+        row.bind("<Button-1>", lambda _e: command())
+        row.bind("<Return>", lambda _e: command())
+        row.bind("<space>", lambda _e: command())
+        row.bind("<Enter>", lambda _e: self._nav_hover(key, True, tooltip, row))
+        row.bind("<Leave>", lambda _e: self._nav_hover(key, False))
+        row.bind("<FocusIn>", lambda _e: (setattr(self, "_nav_focus", key),
+                                          self._nav_hover(key, True)))
+        row.bind("<FocusOut>", lambda _e: (setattr(self, "_nav_focus", None),
+                                           self._nav_hover(key, False)))
+        return row
+
+    def _build_sidebar(self):
+        side = self._sidebar
+        for child in side.winfo_children():
+            child.destroy()
+        collapsed = self.sidebar_collapsed
+        side.configure(width=SB_RAIL if collapsed else SB_WIDTH)
+        self._hide_tooltip()
+
+        # SidebarHeader: brand menu-button + PanelLeft trigger
+        header = tk.Frame(side, bg=SB_BG)
+        header.pack(fill="x", padx=8, pady=(12, 4))
+        if not hasattr(self, "_logo_img"):
+            self._logo_img = None
+            logo_path = Path(__file__).resolve().parent / "logo-mark.png"
+            if logo_path.exists():
+                try:
+                    self._logo_img = tk.PhotoImage(file=str(logo_path)).subsample(5, 5)
+                except Exception:
+                    self._logo_img = None
+        if collapsed:
+            if self._logo_img:
+                tk.Label(header, image=self._logo_img, bg=SB_BG).pack(pady=(2, 6))
+        else:
+            brand = tk.Frame(header, bg=SB_BG)
+            brand.pack(side="left", fill="x", expand=True)
+            if self._logo_img:
+                tk.Label(brand, image=self._logo_img, bg=SB_BG).pack(side="left")
+            brand_text = tk.Frame(brand, bg=SB_BG)
+            brand_text.pack(side="left", padx=(8, 0))
+            tk.Label(brand_text, text="Freefall", bg=SB_BG, fg=SB_FG,
+                     font=(SEMIBOLD, 11)).pack(anchor="w")
+            tk.Label(brand_text, text="Talk, it clicks", bg=SB_BG, fg=SB_MUTED,
+                     font=(BODY, 9)).pack(anchor="w")
+        trigger = tk.Canvas(header if not collapsed else side, width=32, height=32,
+                            bg=SB_BG, highlightthickness=0, cursor="hand2", takefocus=1)
+        trigger.pack(side="right" if not collapsed else "top",
+                     padx=0 if not collapsed else 12, pady=0 if not collapsed else 2)
+        self._trigger = trigger
+        self._draw_trigger()
+        trigger.bind("<Button-1>", lambda _e: self._toggle_sidebar())
+        trigger.bind("<Return>", lambda _e: self._toggle_sidebar())
+        trigger.bind("<space>", lambda _e: self._toggle_sidebar())
+        trigger.bind("<Enter>", lambda _e: self._nav_hover(
+            "__trigger", True, "Toggle sidebar (Ctrl+B)", trigger))
+        trigger.bind("<Leave>", lambda _e: self._nav_hover("__trigger", False))
+        trigger.bind("<FocusIn>", lambda _e: (setattr(self, "_nav_focus", "__trigger"),
+                                              self._nav_hover("__trigger", True)))
+        trigger.bind("<FocusOut>", lambda _e: (setattr(self, "_nav_focus", None),
+                                               self._nav_hover("__trigger", False)))
+
+        tk.Frame(side, bg=SB_BORDER, height=1).pack(fill="x", padx=8, pady=(8, 4))
+
+        # SidebarContent: groups + menu
+        self.nav_btns = {}
+        for group_label, items in self.NAV_GROUPS:
+            if collapsed:
+                tk.Frame(side, bg=SB_BORDER, height=1).pack(fill="x", padx=12, pady=6)
+            else:
+                tk.Label(side, text=group_label, bg=SB_BG, fg=SB_MUTED,
+                         font=(SEMIBOLD, 9)).pack(anchor="w", padx=16, pady=(10, 4))
+            for key, label, icon_name in items:
+                row = self._menu_row(side, key, label, icon_name,
+                                     lambda k=key: self._show_page(k), tooltip=label)
+                self.nav_btns[key] = (row, label, icon_name)
+
+        # SidebarFooter: separator, version, updates menu item
+        footer = tk.Frame(side, bg=SB_BG)
+        footer.pack(side="bottom", fill="x", pady=(4, 12))
+        tk.Frame(footer, bg=SB_BORDER, height=1).pack(fill="x", padx=8, pady=(0, 8))
+        self.update_status = tk.Label(
+            footer, text=getattr(self, "_update_status_text", f"v{VERSION}"),
+            bg=SB_BG, fg=SB_MUTED, font=(BODY, 9))
+        if not collapsed:
+            self.update_status.pack(anchor="w", padx=16, pady=(0, 4))
+        self.update_btn = self._menu_row(footer, "__updates", "Check for updates",
+                                         "refresh-cw", self._check_updates,
+                                         tooltip="Check for updates")
         self._draw_nav()
 
-    def _draw_nav(self):
-        for key, (row, label, icon, color) in self.nav_btns.items():
-            row.delete("all")
-            selected = key == self.current_page
-            if selected:
-                rounded_rect(row, 0, 1, 176, 39, 10, fill="#fdeadd", outline="")
-                fg, icon_fg = INK, ACCENT_DARK
-            else:
-                if getattr(self, "_nav_hot", None) == key:
-                    rounded_rect(row, 0, 1, 176, 39, 10, fill=SIDEBAR_CARD, outline="")
-                fg, icon_fg = "#e9dccb", SIDEBAR_MUTED
-            self._draw_nav_icon(row, key, 22, 20, icon_fg)
-            row.create_text(42, 20, text=STRINGS.get(getattr(self, "language", "en"), {}).get(key, label),
-                            fill=fg, font=(SEMIBOLD if selected else BODY, 11), anchor="w")
+    def _draw_trigger(self):
+        c = self._trigger
+        c.delete("all")
+        hot = getattr(self, "_nav_hot", None) == "__trigger"
+        if hot:
+            rounded_rect(c, 1, 1, 31, 31, 6, fill=SB_ACCENT, outline="")
+        img = self._icon("panel-left", "fg" if hot else "muted")
+        if img:
+            c.create_image(16, 16, image=img)
+        if getattr(self, "_nav_focus", None) == "__trigger":
+            rounded_rect(c, 1, 1, 31, 31, 6, fill="", outline=SB_PRIMARY, width=2)
 
-    def _draw_nav_icon(self, c, key, cx, cy, w="white"):
-        """Clean vector icons (drawn shapes, no font glyphs)."""
-        if key == "general":  # gear: ring + spokes + hub
-            import math
-            for i in range(8):
-                a = i * math.pi / 4
-                c.create_line(cx + 5.5 * math.cos(a), cy + 5.5 * math.sin(a),
-                              cx + 8 * math.cos(a), cy + 8 * math.sin(a),
-                              fill=w, width=2.4)
-            c.create_oval(cx - 6, cy - 6, cx + 6, cy + 6, outline=w, width=2)
-            c.create_oval(cx - 2, cy - 2, cx + 2, cy + 2, fill=w, outline="")
-        elif key == "voice":  # microphone
-            rounded_rect(c, cx - 3.5, cy - 8, cx + 3.5, cy + 2, 3.5, fill=w, outline="")
-            c.create_arc(cx - 6.5, cy - 4, cx + 6.5, cy + 7, start=180, extent=180,
-                         style="arc", outline=w, width=2)
-            c.create_line(cx, cy + 6.5, cx, cy + 9, fill=w, width=2)
-        elif key == "models":  # 2x2 grid
-            for dx in (-6.5, 1.5):
-                for dy in (-6.5, 1.5):
-                    rounded_rect(c, cx + dx, cy + dy, cx + dx + 5, cy + dy + 5, 1.5,
-                                 fill=w, outline="")
-        elif key == "safety":  # shield + check
-            c.create_polygon(cx, cy - 8, cx + 6.5, cy - 5.5, cx + 6.5, cy + 1,
-                             cx, cy + 8.5, cx - 6.5, cy + 1, cx - 6.5, cy - 5.5,
-                             fill=w, outline="", smooth=True)
-            c.create_line(cx - 3, cy, cx - 0.8, cy + 2.6, cx + 3.4, cy - 3,
-                          fill=SIDEBAR, width=2)
-        elif key == "shortcuts":  # keyboard
-            rounded_rect(c, cx - 8, cy - 5.5, cx + 8, cy + 5.5, 2.5,
-                         outline=w, width=2, fill="")
-            for dx in (-5, -1.7, 1.7, 5):
-                c.create_oval(cx + dx - 1, cy - 2.6, cx + dx + 1, cy - 0.6,
-                              fill=w, outline="")
-            c.create_line(cx - 4, cy + 3, cx + 4, cy + 3, fill=w, width=2)
-        elif key == "privacy":  # lock
-            c.create_arc(cx - 4.5, cy - 8.5, cx + 4.5, cy + 1.5, start=0, extent=180,
-                         style="arc", outline=w, width=2.2)
-            rounded_rect(c, cx - 6, cy - 2, cx + 6, cy + 7.5, 2, fill=w, outline="")
-            c.create_oval(cx - 1.4, cy + 1, cx + 1.4, cy + 3.8, fill=SIDEBAR, outline="")
-        elif key == "about":  # info
-            c.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, outline=w, width=2)
-            c.create_oval(cx - 1.3, cy - 4.6, cx + 1.3, cy - 2, fill=w, outline="")
-            c.create_line(cx, cy - 0.5, cx, cy + 4.2, fill=w, width=2.4)
+    def _toggle_sidebar(self):
+        self.sidebar_collapsed = not self.sidebar_collapsed
+        self._build_sidebar()
+        self._save_settings()
+
+    def _nav_hover(self, key, on, tooltip=None, widget=None):
+        self._nav_hot = key if on else None
+        if on and widget is not None and tooltip and (
+                self.sidebar_collapsed or key == "__trigger"):
+            self.after(400, lambda: self._show_tooltip(tooltip, widget)
+                       if getattr(self, "_nav_hot", None) == key else None)
+        if not on:
+            self._hide_tooltip()
+        self._draw_nav()
+        if hasattr(self, "_trigger"):
+            self._draw_trigger()
+
+    def _show_tooltip(self, text, widget):
+        self._hide_tooltip()
+        if not widget.winfo_exists():
+            return
+        tip = tk.Toplevel(self)
+        tip.wm_overrideredirect(True)
+        tip.configure(bg=SB_ACCENT)
+        tk.Label(tip, text=text, bg=SB_ACCENT, fg=SB_ACCENT_FG,
+                 font=(BODY, 10), padx=8, pady=4).pack()
+        tip.wm_geometry(f"+{widget.winfo_rootx() + widget.winfo_width() + 8}"
+                        f"+{widget.winfo_rooty() + 2}")
+        self._tooltip = tip
+
+    def _hide_tooltip(self):
+        tip = getattr(self, "_tooltip", None)
+        if tip is not None:
+            try:
+                tip.destroy()
+            except Exception:
+                pass
+            self._tooltip = None
+
+    def _draw_nav(self):
+        collapsed = self.sidebar_collapsed
+        width = SB_RAIL - 16 if collapsed else SB_WIDTH - 16
+        rows = list(self.nav_btns.items())
+        rows.append(("__updates", (self.update_btn, self._update_label, "refresh-cw")))
+        for key, (row, label, icon_name) in rows:
+            row.delete("all")
+            selected = key == getattr(self, "current_page", None)
+            hot = getattr(self, "_nav_hot", None) == key
+            disabled = key == "__updates" and self._update_state != "normal"
+            if selected or (hot and not disabled):
+                rounded_rect(row, 0, 0, width, 32, 7, fill=SB_ACCENT, outline="")
+            if selected:  # small brand indicator, shadcn active = accent bg
+                rounded_rect(row, 0, 8, 3, 24, 1, fill=SB_PRIMARY, outline="")
+            variant = "accent" if selected else ("fg" if hot and not disabled else "muted")
+            img = self._icon(icon_name, variant)
+            if img:
+                row.create_image(width // 2 if collapsed else 16, 16, image=img)
+            if not collapsed:
+                text = STRINGS.get(getattr(self, "language", "en"), {}).get(key, label)
+                fg = SB_MUTED if disabled else (SB_ACCENT_FG if selected or hot else "#e9dccb")
+                row.create_text(32, 16, text=text, fill=fg, anchor="w",
+                                font=(SEMIBOLD if selected else BODY, 11))
+            if getattr(self, "_nav_focus", None) == key:
+                rounded_rect(row, 1, 1, width - 1, 31, 6, fill="",
+                             outline=SB_PRIMARY, width=2)
+
+    def _set_update_btn(self, state=None, text=None):
+        if state:
+            self._update_state = state
+        if text:
+            self._update_label = text
+        self._draw_nav()
 
     def _show_page(self, key):
         self.current_page = key
@@ -1009,6 +1145,7 @@ class FreefallGUI(tk.Tk):
         rows = [("Ctrl + Enter", "Run the command"),
                 ("Ctrl + D", "Run the offline demo"),
                 ("Esc  Esc", "Stop everything (upstream kill switch)"),
+                ("Ctrl + B", "Collapse / expand the sidebar"),
                 ("F8 / F9", "Approve / deny a confirmation dialog"),
                 ("Tab + Enter", "Move between controls and activate (accessibility)")]
         for keys, what in rows:
@@ -1040,7 +1177,8 @@ class FreefallGUI(tk.Tk):
                             "Inner core: brain at upstream main 9c4912dd (2026-12-23), client v0.3.0.\n"
                             "Created by Graytellbot, part of Graytell AI Safety Research Lab.\n"
                             "Original Freefall: github.com/walidboulanouar/freefall — "
-                            "client and brain bundled unmodified.",
+                            "client and brain bundled unmodified.\n"
+                            "Icons: Lucide (ISC License, lucide.dev).",
                  bg=CARD, fg=INK, justify="left", font=(BODY, 11)).pack(
                      anchor="w", padx=18, pady=(4, 8))
         row = tk.Frame(card, bg=CARD)
@@ -1164,6 +1302,11 @@ class FreefallGUI(tk.Tk):
         if getattr(self, "_onboarding", None) is not None:
             self._onboarding.destroy()
             self._onboarding = None
+        self.sidebar_collapsed = False
+        self._icon_cache = {}
+        self._tooltip = None
+        self._update_label = "Check for updates"
+        self._update_state = "normal"
 
     # ---------- updates ----------
     def _open_url(self, url):
@@ -1186,14 +1329,16 @@ class FreefallGUI(tk.Tk):
             text="Reachable" if ok else "Not reachable — starts when you press Run")
 
     def _set_update_status(self, text):
-        self.update_status.configure(text=text)
+        self._update_status_text = text
+        if hasattr(self, "update_status") and self.update_status.winfo_exists():
+            self.update_status.configure(text=text)
         self._log(f"[update] {text}")
 
     def _check_updates(self):
         if getattr(self, "_updating", False):
             return
         self._updating = True
-        self.update_btn.configure(state="disabled", text="Checking…")
+        self._set_update_btn(state="disabled", text="Checking…")
         threading.Thread(target=self._update_worker, daemon=True).start()
 
     def _update_worker(self):
@@ -1240,8 +1385,8 @@ class FreefallGUI(tk.Tk):
                     done += len(chunk)
                     if total:
                         pct = int(done * 100 / total)
-                        self.after(0, lambda p=pct: self.update_status.configure(
-                            text=f"Downloading {tag} · {p}%"))
+                        self.after(0, lambda p=pct: self._set_update_status(
+                            f"Downloading {tag} · {p}%"))
             expected = (asset.get("digest") or "").removeprefix("sha256:")
             if expected and digest.hexdigest() != expected:
                 dest.unlink(missing_ok=True)
@@ -1253,7 +1398,7 @@ class FreefallGUI(tk.Tk):
             self.after(0, lambda: self._set_update_status(f"Update failed: {exc}"))
         finally:
             self._updating = False
-            self.after(0, lambda: self.update_btn.configure(
+            self.after(0, lambda: self._set_update_btn(
                 state="normal", text="Check for updates"))
 
     def _update_done(self, tag, dest):
@@ -1713,6 +1858,9 @@ class FreefallGUI(tk.Tk):
         self.terminal_fg_var.set(bool(data.get("terminal_fg", True)))
         self.tutor_var.set(bool(data.get("tutor", False)))
         self.language = data.get("language", "en")
+        if bool(data.get("sidebar_collapsed")) != self.sidebar_collapsed:
+            self.sidebar_collapsed = bool(data.get("sidebar_collapsed"))
+            self._build_sidebar()
         self.language_var.set(self.language)
         self.spend_date = data.get("spend_date", "")
         self.spend_today = float(data.get("spend_today", 0) or 0)
@@ -1750,6 +1898,7 @@ class FreefallGUI(tk.Tk):
                 "terminal_fg": bool(self.terminal_fg_var.get()),
                 "tutor": bool(self.tutor_var.get()),
                 "language": getattr(self, "language", "en"),
+                "sidebar_collapsed": bool(getattr(self, "sidebar_collapsed", False)),
                 "spend_date": getattr(self, "spend_date", ""),
                 "spend_today": getattr(self, "spend_today", 0.0),
             }, indent=2))

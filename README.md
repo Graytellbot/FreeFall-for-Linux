@@ -119,6 +119,14 @@ The script downloads the official upstream Freefall v0.3.0 Linux AppImage, verif
 
 MIT — see [LICENSE](LICENSE). The upstream Freefall client and brain are included unmodified under the same license; see [NOTICE.md](NOTICE.md).
 
+## Inner core
+
+The bundled Freefall brain is updated to upstream main commit `9c4912dd`
+(2026-12-23) — newer than the v0.3.0 release — including the latest safety
+gate and typed-text privacy work. The Rust Linux client is the upstream
+v0.3.0 release binary. Verified end-to-end with the offline demo
+(brain listening, dry-run plan, client exit 0).
+
 ## What's in the GUI
 
 macOS-Settings-style sidebar — General, Voice, Models, Safety, Shortcuts,

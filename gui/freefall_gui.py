@@ -30,7 +30,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.5"
+VERSION = "0.3.0-gui.6"
 BRAIN_PORT = 8765
 
 BG = "#faf6f1"
@@ -651,6 +651,7 @@ class FreefallGUI(tk.Tk):
         self._page_head(page, "About", "Freefall for Linux — unofficial GUI edition.")
         card = self._card(page, "VERSION")
         tk.Label(card, text=f"Freefall GUI {VERSION}  ·  upstream Freefall 0.3.0 (MIT)\n"
+                            "Inner core: brain at upstream main 9c4912dd (2026-12-23), client v0.3.0.\n"
                             "Created by Graytellbot, part of Graytell AI Safety Research Lab.\n"
                             "Original Freefall: github.com/walidboulanouar/freefall — "
                             "client and brain bundled unmodified.",

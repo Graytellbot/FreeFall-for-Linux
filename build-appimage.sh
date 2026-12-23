@@ -40,6 +40,24 @@ rm -rf AppDir upstream-extract
 mkdir -p AppDir/usr/share/freefall-gui AppDir/usr/share/freefall-upstream upstream-extract
 (cd upstream-extract && "../$UPSTREAM_APPIMAGE" --appimage-extract >/dev/null)
 cp -a upstream-extract/squashfs-root/. AppDir/usr/share/freefall-upstream/
+# Inner-core update: overlay the brain (pure Python) from upstream main at a
+# pinned commit, on top of the v0.3.0 release bundle. The Rust Linux client
+# stays at the v0.3.0 release binary.
+UPSTREAM_MAIN_COMMIT="9c4912dd4ae3ff9a6736c58af90fafb826fee931"
+BRAIN_TARBALL="downloads/freefall-main-$UPSTREAM_MAIN_COMMIT.tar.gz"
+if [ ! -f "$BRAIN_TARBALL" ]; then
+  curl --fail --location --proto '=https' --silent --show-error \
+    -o "$BRAIN_TARBALL.part" \
+    "https://github.com/walidboulanouar/freefall/archive/$UPSTREAM_MAIN_COMMIT.tar.gz"
+  mv "$BRAIN_TARBALL.part" "$BRAIN_TARBALL"
+fi
+rm -rf downloads/freefall-main-src && mkdir -p downloads/freefall-main-src
+tar -xzf "$BRAIN_TARBALL" -C downloads/freefall-main-src --strip-components=1
+SITE_PACKAGES=$(echo AppDir/usr/share/freefall-upstream/python/lib/python*/site-packages)
+cp -a downloads/freefall-main-src/src/freefall/. "$SITE_PACKAGES/freefall/"
+find "$SITE_PACKAGES/freefall" -name __pycache__ -type d -prune -exec rm -rf {} +
+echo "brain updated to upstream main $UPSTREAM_MAIN_COMMIT"
+
 cp gui/freefall_gui.py gui/logo-mark.png AppDir/usr/share/freefall-gui/
 mkdir -p AppDir/usr/share/freefall-gui/fonts
 cp gui/fonts/*.ttf gui/fonts/OFL-*.txt AppDir/usr/share/freefall-gui/fonts/
@@ -49,7 +67,7 @@ Freefall GUI for Linux
 GUI layer: built for Kabita, 2026-12-22.
 Bundled upstream: Freefall v0.3.0 by walidboulanouar/freefall contributors,
 MIT License (see LICENSE-upstream.txt), https://github.com/walidboulanouar/freefall
-The upstream Linux client and Python brain are included unmodified.
+Python brain updated to upstream main commit 9c4912dd (2026-12-23);\nRust Linux client is the upstream v0.3.0 release binary, unmodified.
 Fonts: Space Grotesk, Inter, JetBrains Mono (SIL OFL 1.1, see fonts/OFL-*.txt).
 EOF
 

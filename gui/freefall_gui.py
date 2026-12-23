@@ -30,7 +30,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.4"
+VERSION = "0.3.0-gui.5"
 BRAIN_PORT = 8765
 
 BG = "#faf6f1"
@@ -387,8 +387,54 @@ class FreefallGUI(tk.Tk):
             else:
                 fg = "#e8dccf"
             rounded_rect(row, 10, 8, 36, 34, 7, fill=color, outline="")
-            row.create_text(23, 22, text=icon, fill="white", font=(BODY, 11, "bold"))
+            self._draw_nav_icon(row, key, 23, 21)
             row.create_text(46, 22, text=label, fill=fg, font=(SEMIBOLD, 11), anchor="w")
+
+
+    def _draw_nav_icon(self, c, key, cx, cy):
+        """Clean white vector icons (drawn shapes, no font glyphs)."""
+        w = "white"
+        if key == "general":  # gear: ring + spokes + hub
+            import math
+            for i in range(8):
+                a = i * math.pi / 4
+                c.create_line(cx + 5.5 * math.cos(a), cy + 5.5 * math.sin(a),
+                              cx + 8 * math.cos(a), cy + 8 * math.sin(a),
+                              fill=w, width=2.4)
+            c.create_oval(cx - 6, cy - 6, cx + 6, cy + 6, outline=w, width=2)
+            c.create_oval(cx - 2, cy - 2, cx + 2, cy + 2, fill=w, outline="")
+        elif key == "voice":  # microphone
+            rounded_rect(c, cx - 3.5, cy - 8, cx + 3.5, cy + 2, 3.5, fill=w, outline="")
+            c.create_arc(cx - 6.5, cy - 4, cx + 6.5, cy + 7, start=180, extent=180,
+                         style="arc", outline=w, width=2)
+            c.create_line(cx, cy + 6.5, cx, cy + 9, fill=w, width=2)
+        elif key == "models":  # 2x2 grid
+            for dx in (-6.5, 1.5):
+                for dy in (-6.5, 1.5):
+                    rounded_rect(c, cx + dx, cy + dy, cx + dx + 5, cy + dy + 5, 1.5,
+                                 fill=w, outline="")
+        elif key == "safety":  # shield + check
+            c.create_polygon(cx, cy - 8, cx + 6.5, cy - 5.5, cx + 6.5, cy + 1,
+                             cx, cy + 8.5, cx - 6.5, cy + 1, cx - 6.5, cy - 5.5,
+                             fill=w, outline="", smooth=True)
+            c.create_line(cx - 3, cy, cx - 0.8, cy + 2.6, cx + 3.4, cy - 3,
+                          fill="#f59e0b", width=2)
+        elif key == "shortcuts":  # keyboard
+            rounded_rect(c, cx - 8, cy - 5.5, cx + 8, cy + 5.5, 2.5,
+                         outline=w, width=2, fill="")
+            for dx in (-5, -1.7, 1.7, 5):
+                c.create_oval(cx + dx - 1, cy - 2.6, cx + dx + 1, cy - 0.6,
+                              fill=w, outline="")
+            c.create_line(cx - 4, cy + 3, cx + 4, cy + 3, fill=w, width=2)
+        elif key == "privacy":  # lock
+            c.create_arc(cx - 4.5, cy - 8.5, cx + 4.5, cy + 1.5, start=0, extent=180,
+                         style="arc", outline=w, width=2.2)
+            rounded_rect(c, cx - 6, cy - 2, cx + 6, cy + 7.5, 2, fill=w, outline="")
+            c.create_oval(cx - 1.4, cy + 1, cx + 1.4, cy + 3.8, fill="#22a35a", outline="")
+        elif key == "about":  # info
+            c.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, outline=w, width=2)
+            c.create_oval(cx - 1.3, cy - 4.6, cx + 1.3, cy - 2, fill=w, outline="")
+            c.create_line(cx, cy - 0.5, cx, cy + 4.2, fill=w, width=2.4)
 
     def _show_page(self, key):
         self.current_page = key

@@ -2,9 +2,16 @@
   <img src="https://raw.githubusercontent.com/walidboulanouar/freefall/main/assets/freefall-logo-light.png" alt="Freefall" width="360">
 </p>
 
-<h1 align="center">FreeFall for Linux</h1>
+<h1 align="center">FreeFall for Linux — Open-Source AI Computer-Use Agent with GUI (AppImage)</h1>
 
-<p align="center"><strong>Talk, it clicks.</strong> Now with a futuristic orange-and-white GUI — like the Mac app, not just a command line.</p>
+<p align="center"><strong>Talk, it clicks.</strong> A free, open-source AI agent for Linux that sees your screen and clicks, types, and scrolls in your apps — now with a futuristic orange-and-white GUI, like the Mac app, not just a command line.</p>
+
+<p align="center">
+  <img alt="Platform: Linux x86_64" src="https://img.shields.io/badge/platform-Linux%20x86__64-ec5a2c">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-ec5a2c">
+  <img alt="Format: AppImage" src="https://img.shields.io/badge/format-AppImage-ec5a2c">
+  <img alt="Models: OpenAI, Anthropic, Gemini, OpenRouter, Ollama" src="https://img.shields.io/badge/models-any%20model-ec5a2c">
+</p>
 
 <p align="center">
   <a href="https://muse.ai/s/freefall-for-linux-ka6xhyuxqyxdpxa/4uB7Qd2QzmQSqaSSZ-_jjId7TCgwpyvXzC1yM0tOZFQ"><strong>🌐 Website &amp; AppImage download</strong></a>
@@ -111,3 +118,28 @@ The script downloads the official upstream Freefall v0.3.0 Linux AppImage, verif
 ## License
 
 MIT — see [LICENSE](LICENSE). The upstream Freefall client and brain are included unmodified under the same license; see [NOTICE.md](NOTICE.md).
+
+## Keywords
+
+Linux AI agent · computer-use agent · voice control for Linux · AI desktop
+assistant · screen-aware AI · open-source AI agent · AppImage · GUI for
+Freefall · talk to your computer · AI automation for Linux · OpenAI ·
+Anthropic Claude · Google Gemini · OpenRouter · Ollama local models ·
+Wayland · X11 · PipeWire
+
+## FAQ
+
+**Is FreeFall for Linux free?** Yes — free and open source under the MIT
+License, like the original Freefall.
+
+**Which Linux distros work?** Any x86_64 Linux with PipeWire's library
+(Ubuntu, Debian, Fedora, Arch, and friends). It ships as an AppImage, so
+there is nothing to install.
+
+**Which AI models can I use?** OpenAI, Anthropic, Google Gemini,
+OpenRouter, DeepSeek, or a local model via Ollama. Bring your own API key;
+it is never saved.
+
+**Is it safe?** Dry-run is the default and clicks nothing, nothing is sent
+to a model provider before you tick consent, and Esc twice stops
+everything.

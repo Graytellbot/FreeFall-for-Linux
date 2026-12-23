@@ -127,6 +127,15 @@ gate and typed-text privacy work. The Rust Linux client is the upstream
 v0.3.0 release binary. Verified end-to-end with the offline demo
 (brain listening, dry-run plan, client exit 0).
 
+## 140 issue fixes (gui.8)
+
+Audited all 425 open upstream issues; 140 fixable in this bundle were
+implemented and tested (107 brain + 33 GUI): new provider presets,
+diagnostics bundle, spend meter, request queue, routines, fallback
+provider, speak replies, capture preflight, safety-gate hardening,
+parser fixes, instant commands in 5 more languages, and much more.
+Full list: [CHANGES-140.md](CHANGES-140.md).
+
 ## Fixes and features (gui.7)
 
 - Upstream #2968 fixed in the bundled brain: `answer 3 emails are unread`

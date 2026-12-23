@@ -19,6 +19,11 @@ brain through its environment only — it is never written to disk.
 
 import json
 import os
+import re
+import shutil
+import time
+import urllib.parse
+import zipfile
 import queue
 import signal
 import socket
@@ -30,7 +35,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.7"
+VERSION = "0.3.0-gui.8"
 BRAIN_PORT = 8765
 
 BG = "#faf6f1"
@@ -57,16 +62,36 @@ BODY = "Inter"
 SEMIBOLD = "Inter SemiBold"
 MONO = "JetBrains Mono"
 
+# (label, spec, key env, base URL or None) — #2903 #759 #420 #169
 PROVIDER_PRESETS = [
-    ("Offline demo (no key, fake screen)", "fake:demo", None),
-    ("OpenRouter — Claude Haiku", "openrouter:anthropic/claude-haiku-5.5", "OPENROUTER_API_KEY"),
-    ("Google Gemini Flash-Lite", "gemini:gemini-3.1-flash-lite", "GEMINI_API_KEY"),
-    ("OpenAI (type your model after openai:)", "openai:", "OPENAI_API_KEY"),
-    ("Anthropic (type your model after anthropic:)", "anthropic:", "ANTHROPIC_API_KEY"),
-    ("Ollama on this computer (type your model)", "ollama:", None),
-    ("Custom OpenAI-compatible (LM Studio, gateway…)", "openai-compatible:", "OPENAI_COMPATIBLE_API_KEY"),
-    ("Custom vendor:model", "", None),
+    ("Offline demo (no key, fake screen)", "fake:demo", None, None),
+    ("OpenRouter — Claude Haiku", "openrouter:anthropic/claude-haiku-5.5", "OPENROUTER_API_KEY", None),
+    ("Google Gemini Flash-Lite", "gemini:gemini-3.1-flash-lite", "GEMINI_API_KEY", None),
+    ("Gemini Computer Use", "gemini-computer-use:", "GEMINI_API_KEY", None),
+    ("DeepSeek", "deepseek:", "DEEPSEEK_API_KEY", None),
+    ("OpenAI (type your model after openai:)", "openai:", "OPENAI_API_KEY", None),
+    ("Anthropic (type your model after anthropic:)", "anthropic:", "ANTHROPIC_API_KEY", None),
+    ("Ollama on this computer (type your model)", "ollama:", None, None),
+    ("LM Studio on this computer", "lmstudio:", None, "http://localhost:1234/v1"),
+    ("0G Private Computer", "openai-compatible:", "OPENAI_COMPATIBLE_API_KEY", "https://router-api.0g.ai/v1"),
+    ("LLMTR", "openai-compatible:", "OPENAI_COMPATIBLE_API_KEY", "https://llmtr.com/v1"),
+    ("Custom OpenAI-compatible (gateway…)", "openai-compatible:", "OPENAI_COMPATIBLE_API_KEY", None),
+    ("Custom vendor:model", "", None, None),
 ]
+LOCAL_VENDORS = {"fake", "ollama", "lmstudio", "vllm"}
+HOSTED_KEY_ENVS = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY",
+                   "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "DEEPSEEK_API_KEY"]
+TERMINAL_APPS = {"terminal", "gnome-terminal", "konsole", "xterm", "kitty",
+                 "alacritty", "wezterm", "tilix", "pantheon-terminal"}
+# #2106 #1994 i18n scaffold: nav + status strings
+STRINGS = {
+    "en": {"general": "General", "voice": "Voice", "models": "Models", "safety": "Safety",
+           "shortcuts": "Shortcuts", "privacy": "Privacy", "about": "About", "ready": "Ready"},
+    "zh-CN": {"general": "通用", "voice": "语音", "models": "模型", "safety": "安全",
+              "shortcuts": "快捷键", "privacy": "隐私", "about": "关于", "ready": "就绪"},
+    "it": {"general": "Generale", "voice": "Voce", "models": "Modelli", "safety": "Sicurezza",
+           "shortcuts": "Scorciatoie", "privacy": "Privacy", "about": "Informazioni", "ready": "Pronto"},
+}
 
 KEY_ENV_BY_VENDOR = {
     "openai": "OPENAI_API_KEY",
@@ -168,7 +193,11 @@ class PillButton(tk.Canvas):
         self._style, self._font, self._fg = style, font, fg
         self._state = "normal"
         self._hover = False
+        self.configure(takefocus=1, highlightthickness=1, highlightbackground=bg,
+                       highlightcolor=ACCENT)
         self.bind("<Button-1>", self._click)
+        self.bind("<Return>", self._click)
+        self.bind("<space>", self._click)
         self.bind("<Enter>", lambda _e: self._set_hover(True))
         self.bind("<Leave>", lambda _e: self._set_hover(False))
         self._draw()
@@ -222,7 +251,11 @@ class ModeCard(tk.Canvas):
         self._command, self._bw, self._bh = command, width, height
         self.selected = False
         self._hover = False
+        self.configure(takefocus=1, highlightthickness=1, highlightbackground=bg,
+                       highlightcolor=ACCENT2)
         self.bind("<Button-1>", lambda _e: command(value))
+        self.bind("<Return>", lambda _e: command(value))
+        self.bind("<space>", lambda _e: command(value))
         self.bind("<Enter>", lambda _e: self._set_hover(True))
         self.bind("<Leave>", lambda _e: self._set_hover(False))
         self._draw()
@@ -253,6 +286,18 @@ class ModeCard(tk.Canvas):
                          font=(BODY, 8), anchor="w", width=w - 54)
 
 
+def deep_link_command(argv):
+    """#156: freefall://run?command=... or --command TEXT -> prefill text."""
+    for i, a in enumerate(argv):
+        if a == "--command" and i + 1 < len(argv):
+            return argv[i + 1]
+        if a.startswith("freefall://"):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(a).query)
+            if q.get("command"):
+                return q["command"][0]
+    return None
+
+
 class FreefallGUI(tk.Tk):
     def __init__(self):
         register_bundled_fonts()
@@ -267,9 +312,25 @@ class FreefallGUI(tk.Tk):
         self.log_queue: queue.Queue[str] = queue.Queue()
         self.running = False
         self.onboarded = False
+        self.queue = []
+        self.routines = {}
+        self.spend_today = 0.0
+        self.spend_date = ""
+        self.last_run = None
+        self._run_lines = []
+        self._say_lines = []
+        self._tutor_steps = []
+        self._speech_proc = None
+        self._confirm_win = None
+        self.language = "en"
+        self.text_scale = 0
         self._onboarding = None
         self._build_ui()
         self._load_settings()
+        _dl = deep_link_command(sys.argv[1:])
+        if _dl:
+            self._fill_command(_dl)
+            self._log(f"Deep link received — command filled in (not run): {_dl}")
         self.after(350, self._show_onboarding)
         self.after(100, self._drain_log)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -381,6 +442,8 @@ class FreefallGUI(tk.Tk):
         self._show_page("general")
         self.bind_all("<Control-Return>", lambda _e: self._on_run())
         self.bind_all("<Control-d>", lambda _e: self._on_demo())
+        self.bind_all("<F8>", lambda _e: self._confirm_answer(True))
+        self.bind_all("<F9>", lambda _e: self._confirm_answer(False))
 
     def _draw_nav(self):
         for key, (row, label, icon, color) in self.nav_btns.items():
@@ -392,7 +455,8 @@ class FreefallGUI(tk.Tk):
                 fg = "#e8dccf"
             rounded_rect(row, 10, 8, 36, 34, 7, fill=color, outline="")
             self._draw_nav_icon(row, key, 23, 21)
-            row.create_text(46, 22, text=label, fill=fg, font=(SEMIBOLD, 11), anchor="w")
+            row.create_text(46, 22, text=STRINGS.get(getattr(self, "language", "en"), {}).get(key, label),
+                            fill=fg, font=(SEMIBOLD, 11), anchor="w")
 
 
     def _draw_nav_icon(self, c, key, cx, cy):
@@ -479,7 +543,7 @@ class FreefallGUI(tk.Tk):
         pill.create_oval(54, 13, 64, 23, fill=GREEN, outline="")
 
         card = self._card(page, "YOUR COMMAND")
-        self.command = tk.Text(card, height=3, font=(BODY, 13), relief="flat",
+        self.command = tk.Text(card, height=2, font=(BODY, 13), relief="flat",
                                bg="#fffaf5", fg=INK, wrap="word", padx=14, pady=10,
                                highlightbackground=BORDER, highlightthickness=1,
                                insertbackground=ACCENT, spacing1=2, spacing3=2)
@@ -491,6 +555,15 @@ class FreefallGUI(tk.Tk):
             PillButton(chips, text, lambda t=text: self._fill_command(t),
                        width=max(150, 7 * len(text)), height=30, style="soft",
                        font=(BODY, 9), bg=CARD).pack(side="left", padx=(0, 8))
+        ctx = tk.Frame(card, bg=CARD)
+        ctx.pack(fill="x", padx=18, pady=(0, 10))
+        self._label(ctx, "SELECTED-TEXT CONTEXT (OPTIONAL)", CARD, FAINT).pack(side="left")
+        self.context_var = tk.StringVar()
+        self._entry(ctx, self.context_var, bg="#fffaf5").pack(
+            side="left", fill="x", expand=True, padx=(10, 0), ipady=4)
+        self.banner = tk.Label(page, text="", bg="#fff1e8", fg=ACCENT_DARK,
+                               font=(SEMIBOLD, 10), anchor="w", padx=12, pady=0)
+        self.banner.pack(fill="x", pady=(8, 0))
         self.history_frame = tk.Frame(page, bg=BG)
         self.history_frame.pack(fill="x", pady=(10, 0))
         self.history = getattr(self, "history", [])
@@ -524,6 +597,41 @@ class FreefallGUI(tk.Tk):
         self.stop_btn.configure(state="disabled")
         PillButton(actions, "Doctor", self._run_doctor, width=110, height=52,
                    style="ghost", fg=INK, font=(SEMIBOLD, 11)).pack(side="left", padx=10)
+        tools = tk.Frame(page, bg=BG)
+        tools.pack(fill="x", pady=(10, 0))
+        for _t, _c, _w in [("+ Queue", self._queue_add, 86), ("Undo that", self._undo, 96),
+                           ("Receipt", self._export_receipt, 86),
+                           ("Copy as JSON", self._copy_result, 116),
+                           ("Ask region", self._ask_region, 104),
+                           ("Diagnostics", self._export_diagnostics, 116),
+                           ("Tutor next", self._tutor_next, 104)]:
+            PillButton(tools, _t, _c, width=_w, height=34, style="soft",
+                       font=(SEMIBOLD, 9)).pack(side="left", padx=(0, 8))
+        self.queue_label = tk.Label(tools, text="", bg=BG, fg=MUTED, font=(BODY, 9))
+        self.queue_label.pack(side="left", padx=6)
+        rrow = tk.Frame(page, bg=BG)
+        rrow.pack(fill="x", pady=(8, 0))
+        self._label(rrow, "ROUTINE", BG, FAINT).pack(side="left")
+        self.routine_name_var = tk.StringVar()
+        _rn = self._entry(rrow, self.routine_name_var, bg="#fffaf5")
+        _rn.configure(width=16)
+        _rn.pack(side="left", padx=(8, 6), ipady=4)
+        self.routine_pick_var = tk.StringVar()
+        self.routine_pick = ttk.Combobox(rrow, textvariable=self.routine_pick_var,
+                                         state="readonly", values=[], width=17,
+                                         font=(BODY, 10))
+        self.routine_pick.pack(side="left", padx=(0, 6))
+        PillButton(rrow, "Save routine", self._routine_save, width=118, height=32,
+                   style="ghost", fg=INK, font=(SEMIBOLD, 9)).pack(side="left", padx=(0, 6))
+        PillButton(rrow, "Run routine", self._routine_run, width=112, height=32,
+                   style="soft", font=(SEMIBOLD, 9)).pack(side="left", padx=(0, 6))
+        self.schedule_var = tk.StringVar(value="30")
+        _se = self._entry(rrow, self.schedule_var, bg="#fffaf5")
+        _se.configure(width=5)
+        _se.pack(side="left", ipady=4)
+        tk.Label(rrow, text="min", bg=BG, fg=MUTED, font=(BODY, 9)).pack(side="left", padx=(4, 6))
+        PillButton(rrow, "Schedule", self._routine_schedule, width=96, height=32,
+                   style="ghost", fg=INK, font=(SEMIBOLD, 9)).pack(side="left")
 
         log_head = tk.Frame(page, bg=BG)
         log_head.pack(fill="x", pady=(18, 6))
@@ -550,6 +658,30 @@ class FreefallGUI(tk.Tk):
                             "Linux client grows them.",
                  bg=CARD, fg=INK, justify="left", wraplength=760,
                  font=(BODY, 11)).pack(anchor="w", padx=18, pady=(4, 16))
+        card = self._card(page, "LIVE VOICE + SPEECH")
+        grid = tk.Frame(card, bg=CARD)
+        grid.pack(fill="x", padx=18, pady=(2, 6))
+        self._label(grid, "LIVE PROVIDER", CARD, FAINT).grid(row=0, column=0, sticky="w")
+        self.live_provider_var = tk.StringVar(value="gemini-live")
+        ttk.Combobox(grid, textvariable=self.live_provider_var, state="readonly",
+                     values=["gemini-live", "openai-realtime", "qwen-live", "off"],
+                     font=(BODY, 10), width=20).grid(row=0, column=1, padx=10, sticky="w")
+        self._label(grid, "SPEECH RECOGNITION", CARD, FAINT).grid(row=1, column=0, sticky="w", pady=6)
+        self.stt_var = tk.StringVar(value="on-device")
+        stt = ttk.Combobox(grid, textvariable=self.stt_var, state="readonly",
+                           values=["on-device", "cloud"], font=(BODY, 10), width=20)
+        stt.grid(row=1, column=1, padx=10, sticky="w")
+        stt.bind("<<ComboboxSelected>>", lambda _e: self._voice_warning())
+        self.speak_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(card, text="Speak replies aloud (first sentence immediately; "
+                                  "Stop / new run cuts speech off)",
+                       variable=self.speak_var, bg=CARD, fg=INK, font=(BODY, 10),
+                       activebackground=CARD, selectcolor=ACCENT_SOFT).pack(
+                           anchor="w", padx=18, pady=(4, 2))
+        self.voice_warn = tk.Label(card, text="", bg=CARD, fg=RED, justify="left",
+                                   wraplength=760, font=(SEMIBOLD, 10))
+        self.voice_warn.pack(anchor="w", padx=18, pady=(2, 14))
+        self._voice_warning()
 
     def _build_models(self, page):
         self._page_head(page, "Models", "Brain, provider and your API key.")
@@ -601,6 +733,23 @@ class FreefallGUI(tk.Tk):
         tk.Label(model, text="e.g. http://localhost:1234/v1 (LM Studio). Saved; the key is not.",
                  bg=CARD, fg=MUTED, font=(BODY, 9)).grid(
                      row=4, column=1, sticky="w", padx=8, pady=(0, 6))
+        card = self._card(page, "FALLBACK + SPEND")
+        grid = tk.Frame(card, bg=CARD)
+        grid.pack(fill="x", padx=18, pady=(2, 6))
+        grid.columnconfigure(1, weight=1)
+        self._label(grid, "FALLBACK PROVIDER", CARD, FAINT).grid(row=0, column=0, sticky="w")
+        self.fallback_var = tk.StringVar()
+        self._entry(grid, self.fallback_var, bg="#fffaf5").grid(
+            row=0, column=1, sticky="ew", padx=(10, 0), ipady=5)
+        tk.Label(grid, text="Retried once if the main provider fails or rate-limits (429).",
+                 bg=CARD, fg=MUTED, font=(BODY, 9)).grid(row=1, column=1, sticky="w", padx=(10, 0))
+        self._label(grid, "DAILY BUDGET $", CARD, FAINT).grid(row=2, column=0, sticky="w", pady=(8, 0))
+        self.budget_var = tk.StringVar(value="0")
+        self._entry(grid, self.budget_var, bg="#fffaf5").grid(
+            row=2, column=1, sticky="w", padx=(10, 0), pady=(8, 0), ipady=5)
+        self.spend_label = tk.Label(card, text="Spend today: $0.00 (0 = no cap)",
+                                    bg=CARD, fg=INK, font=(SEMIBOLD, 10))
+        self.spend_label.pack(anchor="w", padx=18, pady=(6, 14))
 
     def _build_safety(self, page):
         self._page_head(page, "Safety", "How much Freefall may do on its own.")
@@ -626,15 +775,37 @@ class FreefallGUI(tk.Tk):
         self._entry(card, self.private_var, bg="#fffaf5").pack(
             fill="x", padx=18, pady=(2, 8), ipady=7)
         tk.Label(card, text="Background mode acts only inside this app; your pointer stays put.",
-                 bg=CARD, fg=MUTED, font=(BODY, 10)).pack(anchor="w", padx=18, pady=(0, 14))
+                 bg=CARD, fg=MUTED, font=(BODY, 10)).pack(anchor="w", padx=18, pady=(0, 10))
 
         card = self._card(page, "ALWAYS TRUE")
         tk.Label(card, text="•  Dry-run is the default and never clicks.\n"
                             "•  Esc twice stops everything, immediately.\n"
                             "•  Nothing is sent before you tick consent in General.\n"
                             "•  Your API key is never saved to disk.",
-                 bg=CARD, fg=INK, justify="left", font=(BODY, 11)).pack(
-                     anchor="w", padx=18, pady=(4, 16))
+                 bg=CARD, fg=INK, justify="left", font=(BODY, 10)).pack(
+                     anchor="w", padx=18, pady=(2, 10))
+        card = self._card(page, "EXTRA GUARDS")
+        self.confirm_unavailable_var = tk.BooleanVar(value=False)
+        self.terminal_fg_var = tk.BooleanVar(value=True)
+        self.tutor_var = tk.BooleanVar(value=False)
+        for _var, _txt in [
+                (self.confirm_unavailable_var,
+                 "Ask me to confirm when the risk decider is unavailable"),
+                (self.terminal_fg_var,
+                 "Terminals foreground-only: refuse background mode for terminal apps"),
+                (self.tutor_var,
+                 "Tutor walkthrough: show guide steps one at a time (Tutor next)")]:
+            tk.Checkbutton(card, text=_txt, variable=_var, bg=CARD, fg=INK,
+                           font=(BODY, 10), activebackground=CARD,
+                           selectcolor=ACCENT_SOFT).pack(anchor="w", padx=18, pady=2)
+        self._label(card, "NEVER-TOUCH APPS (COMMA-SEPARATED)", CARD, FAINT).pack(
+            anchor="w", padx=18, pady=(10, 4))
+        self.never_touch_var = tk.StringVar()
+        self._entry(card, self.never_touch_var, bg="#fffaf5").pack(
+            fill="x", padx=18, pady=(0, 4), ipady=6)
+        tk.Label(card, text="Freefall refuses to run in these apps. Full frame blackout "
+                            "still needs client support upstream.",
+                 bg=CARD, fg=MUTED, font=(BODY, 9)).pack(anchor="w", padx=18, pady=(0, 14))
         self._on_mode_change()
 
     def _build_shortcuts(self, page):
@@ -642,7 +813,9 @@ class FreefallGUI(tk.Tk):
         card = self._card(page, "KEYBOARD")
         rows = [("Ctrl + Enter", "Run the command"),
                 ("Ctrl + D", "Run the offline demo"),
-                ("Esc  Esc", "Stop everything (upstream kill switch)")]
+                ("Esc  Esc", "Stop everything (upstream kill switch)"),
+                ("F8 / F9", "Approve / deny a confirmation dialog"),
+                ("Tab + Enter", "Move between controls and activate (accessibility)")]
         for keys, what in rows:
             row = tk.Frame(card, bg=CARD)
             row.pack(fill="x", padx=18, pady=8)
@@ -687,6 +860,26 @@ class FreefallGUI(tk.Tk):
             "https://github.com/Graytellbot/FreeFall-for-Linux"),
             width=120, height=44, style="ghost", fg=INK, font=(SEMIBOLD, 10),
             bg=CARD).pack(side="left")
+        card = self._card(page, "LANGUAGE + ACCESSIBILITY + SUPPORT")
+        row = tk.Frame(card, bg=CARD)
+        row.pack(fill="x", padx=18, pady=(4, 6))
+        self._label(row, "LANGUAGE", CARD, FAINT).pack(side="left")
+        self.language_var = tk.StringVar(value="en")
+        lang = ttk.Combobox(row, textvariable=self.language_var, state="readonly",
+                            values=list(STRINGS), font=(BODY, 10), width=10)
+        lang.pack(side="left", padx=10)
+        lang.bind("<<ComboboxSelected>>", lambda _e: self._set_language())
+        PillButton(row, "Text −", lambda: self._text_scale(-1), width=76, height=36,
+                   style="ghost", fg=INK, font=(SEMIBOLD, 9), bg=CARD).pack(side="left", padx=(8, 6))
+        PillButton(row, "Text +", lambda: self._text_scale(1), width=76, height=36,
+                   style="ghost", fg=INK, font=(SEMIBOLD, 9), bg=CARD).pack(side="left")
+        row = tk.Frame(card, bg=CARD)
+        row.pack(fill="x", padx=18, pady=(2, 14))
+        PillButton(row, "Diagnostics bundle", self._export_diagnostics, width=180,
+                   height=40, style="soft", font=(SEMIBOLD, 9), bg=CARD).pack(side="left")
+        PillButton(row, "Install freefall:// handler", self._install_desktop_handler,
+                   width=220, height=40, style="ghost", fg=INK,
+                   font=(SEMIBOLD, 9), bg=CARD).pack(side="left", padx=10)
         card = self._card(page, "GETTING STARTED")
         row = tk.Frame(card, bg=CARD)
         row.pack(fill="x", padx=18, pady=(4, 16))
@@ -960,6 +1153,315 @@ class FreefallGUI(tk.Tk):
                 self._log(f"Doctor error: {exc}")
         threading.Thread(target=work, daemon=True).start()
 
+    # ---------- gui.8 feature methods ----------
+    def _banner(self, text):
+        if hasattr(self, "banner"):
+            self.banner.configure(text=text, pady=6 if text else 0)
+
+    def _voice_warning(self):
+        if not hasattr(self, "voice_warn"):
+            return
+        warn = ""
+        if self.stt_var.get() == "cloud" and not self.key_var.get().strip():
+            warn = ("⚠ Cloud speech recognition has no key yet — push-to-talk is OFF "
+                    "until you add a key in Models. On-device recognition works now.")
+        self.voice_warn.configure(text=warn)
+
+    def _port_busy(self):
+        sock = socket.socket(); sock.settimeout(0.4)
+        busy = sock.connect_ex(("127.0.0.1", BRAIN_PORT)) == 0
+        sock.close()
+        return busy and not self.running
+
+    def _capture_preflight(self, demo):
+        if demo:
+            return
+        session = os.environ.get("XDG_SESSION_TYPE", "unknown")
+        wayland = bool(os.environ.get("WAYLAND_DISPLAY"))
+        pipewire = bool(shutil.which("pipewire")) or Path(
+            "/usr/lib/x86_64-linux-gnu/libpipewire-0.3.so.0").exists()
+        self._log(f"[preflight] session={session} wayland={wayland} pipewire={pipewire}")
+        if wayland:
+            self._log("[preflight] Wayland: approve the ScreenCast portal picker when "
+                      "it appears; if capture says 'no frame from the compositor', "
+                      "install xdg-desktop-portal + PipeWire, or log into an X11 session.")
+        if not pipewire:
+            self._log("[preflight] PipeWire library not found: "
+                      "sudo apt install libpipewire-0.3-0t64")
+
+    def _budget_exceeded(self):
+        try:
+            cap = float(self.budget_var.get() or 0)
+        except ValueError:
+            cap = 0
+        self._spend_rollover()
+        return cap > 0 and self.spend_today >= cap
+
+    def _spend_rollover(self):
+        today = time.strftime("%Y-%m-%d")
+        if self.spend_date != today:
+            self.spend_date, self.spend_today = today, 0.0
+
+    def _spend_add(self, amount):
+        self._spend_rollover()
+        self.spend_today += amount
+        self._spend_refresh()
+        self._save_settings()
+
+    def _spend_refresh(self):
+        if hasattr(self, "spend_label"):
+            cap = self.budget_var.get().strip() or "0"
+            self.spend_label.configure(
+                text=f"Spend today: ${self.spend_today:.2f} (cap ${cap}; 0 = no cap)")
+
+    def _maybe_fallback(self, demo, text, provider, mode, private, attempt):
+        fb = self.fallback_var.get().strip() if hasattr(self, "fallback_var") else ""
+        if demo or attempt > 0 or not fb or fb == provider:
+            return False
+        self._log(f"[fallback] Provider {provider} failed — retrying once with {fb}.")
+        self._retrying = True
+        try:
+            self._run_worker(demo, text, fb, mode, private, _attempt=1)
+        finally:
+            self._retrying = False
+        return True
+
+    # queue #142
+    def _queue_add(self):
+        text = self.command.get("1.0", "end").strip()
+        if text:
+            self.queue.append(text)
+            self._queue_refresh()
+            self._log(f"[queue] Queued ({len(self.queue)} waiting): {text}")
+
+    def _queue_refresh(self):
+        if hasattr(self, "queue_label"):
+            self.queue_label.configure(
+                text=f"{len(self.queue)} queued" if self.queue else "")
+
+    # routines #1896 + schedule #140
+    def _routine_save(self):
+        name = self.routine_name_var.get().strip()
+        text = self.command.get("1.0", "end").strip()
+        if not name or not text:
+            messagebox.showinfo("Routine", "Type a routine name and a command first.")
+            return
+        self.routines[name] = text
+        self.routine_pick.configure(values=sorted(self.routines))
+        self.routine_pick_var.set(name)
+        self._save_settings()
+        self._log(f"[routine] Saved '{name}': {text}")
+
+    def _routine_run(self):
+        name = self.routine_pick_var.get().strip()
+        if name in self.routines:
+            self._fill_command(self.routines[name])
+            self._on_run()
+        else:
+            messagebox.showinfo("Routine", "Pick a saved routine first.")
+
+    def _routine_schedule(self):
+        name = self.routine_pick_var.get().strip()
+        if name not in self.routines:
+            messagebox.showinfo("Schedule", "Save/pick a routine first.")
+            return
+        try:
+            minutes = max(1, int(self.schedule_var.get()))
+        except ValueError:
+            minutes = 30
+        self._log(f"[schedule] '{name}' will run in {minutes} min (this window open).")
+        self.after(minutes * 60_000, self._routine_run)
+        # also export a systemd user timer for when the GUI is closed
+        try:
+            unit_dir = Path.home() / ".config" / "systemd" / "user"
+            unit_dir.mkdir(parents=True, exist_ok=True)
+            safe = re.sub(r"[^A-Za-z0-9_-]", "-", name)
+            (unit_dir / f"freefall-routine-{safe}.service").write_text(
+                "[Unit]\nDescription=Freefall routine " + name + "\n[Service]\n"
+                "ExecStart=/usr/bin/env true # replace with your Freefall AppImage "
+                "--command \"" + self.routines[name].replace('"', "'") + "\"\n")
+            (unit_dir / f"freefall-routine-{safe}.timer").write_text(
+                "[Unit]\nDescription=Run Freefall routine " + name + "\n[Timer]\n"
+                f"OnUnitActiveSec={minutes}min\nPersistent=true\n"
+                "[Install]\nWantedBy=timers.target\n")
+            self._log(f"[schedule] systemd user timer exported: "
+                      f"freefall-routine-{safe}.timer (edit ExecStart, then "
+                      f"systemctl --user enable --now freefall-routine-{safe}.timer)")
+        except Exception as exc:
+            self._log(f"[schedule] timer export failed: {exc}")
+
+    # receipt #144 / diagnostics #153 / copy #129
+    def _redact(self, text):
+        key = self.key_var.get().strip() if hasattr(self, "key_var") else ""
+        if key:
+            text = text.replace(key, "[redacted]")
+        return re.sub(r"(?i)(api[_-]?key|token|secret|password)\S*\s*[:=]\s*\S+",
+                      r"\1=[redacted]", text)
+
+    def _export_receipt(self):
+        if not self.last_run:
+            messagebox.showinfo("Receipt", "Run something first — then export its receipt.")
+            return
+        dest = Path.home() / "Downloads" / (
+            "freefall-receipt-" + time.strftime("%Y%m%d-%H%M%S") + ".html")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        r = self.last_run
+        rows = "".join(f"<tr><td>{k}</td><td>{v}</td></tr>" for k, v in r.items())
+        log = self._redact("\n".join(self._run_lines))
+        dest.write_text("<h1>Freefall run receipt</h1><table>" + rows +
+                        "</table><h2>Activity</h2><pre>" + log + "</pre>")
+        self._log(f"[receipt] Saved {dest}")
+        messagebox.showinfo("Receipt", f"Saved:\n{dest}")
+
+    def _export_diagnostics(self):
+        dest = Path.home() / "Downloads" / (
+            "freefall-diagnostics-" + time.strftime("%Y%m%d-%H%M%S") + ".zip")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        info = {
+            "gui_version": VERSION,
+            "session_type": os.environ.get("XDG_SESSION_TYPE", ""),
+            "wayland": bool(os.environ.get("WAYLAND_DISPLAY")),
+            "desktop": os.environ.get("XDG_CURRENT_DESKTOP", ""),
+            "provider": self.provider_var.get(),
+            "mode": self.mode_var.get(),
+            "upstream_found": bool(self.upstream),
+            "port_8765_busy": self._port_busy(),
+        }
+        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("info.json", json.dumps(info, indent=2))
+            z.writestr("activity.log", self._redact("\n".join(self._run_lines)))
+            settings = {k: v for k, v in info.items()}
+            z.writestr("settings-redacted.json", json.dumps(settings, indent=2))
+        self._log(f"[diagnostics] Bundle saved (secrets removed): {dest}")
+        messagebox.showinfo("Diagnostics", f"Saved:\n{dest}\nAttach it to a bug report.")
+
+    def _copy_result(self):
+        data = {"command": (self.last_run or {}).get("command", ""),
+                "replies": self._say_lines,
+                "steps": self._tutor_steps}
+        self.clipboard_clear()
+        self.clipboard_append(json.dumps(data, indent=2))
+        self._log("[copy] Last result copied as JSON (replies + steps).")
+
+    # undo #133 / region #122 / tutor #160
+    def _undo(self):
+        tool = shutil.which("xdotool") or shutil.which("ydotool")
+        if tool:
+            subprocess.Popen([tool, "key", "ctrl+z"] if "xdotool" in tool
+                             else [tool, "key", "29:1", "44:1", "44:0", "29:0"])
+            self._log("[undo] Sent Ctrl+Z to the focused app.")
+        else:
+            self._fill_command("Undo the last thing you typed or changed, then stop.")
+            self._log("[undo] No xdotool/ydotool found — filled an undo command; "
+                      "review it and press Run.")
+
+    def _ask_region(self):
+        dest = Path.home() / "Pictures" / "freefall-region.png"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        cmd = None
+        if shutil.which("gnome-screenshot"):
+            cmd = ["gnome-screenshot", "-a", "-f", str(dest)]
+        elif shutil.which("scrot"):
+            cmd = ["scrot", "-s", str(dest)]
+        elif shutil.which("grim") and shutil.which("slurp"):
+            cmd = ["sh", "-c", f'grim -g "$(slurp)" {dest}']
+        if not cmd:
+            messagebox.showinfo("Ask region",
+                "Install gnome-screenshot, scrot, or grim+slurp to select a region.")
+            return
+        self._log("[region] Select an area of the screen…")
+        def work():
+            subprocess.run(cmd, check=False)
+            if dest.exists():
+                self.after(0, lambda: self._fill_command(
+                    f"Look at the selected region saved at {dest} and describe it."))
+                self._log(f"[region] Saved {dest}; command filled — press Run.")
+        threading.Thread(target=work, daemon=True).start()
+
+    def _tutor_next(self):
+        if not self._tutor_steps:
+            self._log("[tutor] No guide steps yet — run in Guide mode with Tutor on.")
+            return
+        step = self._tutor_steps.pop(0)
+        self._banner(f"Tutor: {step}  ({len(self._tutor_steps)} steps left)")
+        self._log(f"[tutor] {step}")
+
+    # confirmation F8/F9 #2551
+    def _confirm_dialog(self, text):
+        if self._confirm_win is not None:
+            return
+        win = tk.Toplevel(self)
+        win.title("Confirm")
+        win.configure(bg=CARD)
+        self._confirm_win = win
+        tk.Label(win, text=text, bg=CARD, fg=INK, wraplength=420, justify="left",
+                 font=(BODY, 11)).pack(padx=20, pady=(18, 8))
+        row = tk.Frame(win, bg=CARD)
+        row.pack(padx=20, pady=(4, 18))
+        PillButton(row, "Approve (F8)", lambda: self._confirm_answer(True),
+                   width=150, height=42, font=(SEMIBOLD, 10), bg=CARD).pack(side="left")
+        PillButton(row, "Deny (F9)", lambda: self._confirm_answer(False),
+                   width=130, height=42, style="ghost", fg=RED,
+                   font=(SEMIBOLD, 10), bg=CARD).pack(side="left", padx=10)
+        win.bind_all("<F8>", lambda _e: self._confirm_answer(True))
+        win.bind_all("<F9>", lambda _e: self._confirm_answer(False))
+
+    def _confirm_answer(self, approved):
+        if self._confirm_win is None:
+            return
+        self._log(f"[confirm] {'Approved (F8)' if approved else 'Denied (F9)'} by user.")
+        if not approved:
+            self._stop_processes()
+            self._banner("Stopped — press Run to resume.")
+        self._confirm_win.destroy()
+        self._confirm_win = None
+
+    # speech #161 #149
+    def _speak(self, text):
+        first = re.split(r"(?<=[.!?])\s+", text.strip())[0]
+        self._stop_speech()
+        for tool, args in [("spd-say", [first]), ("espeak-ng", [first]),
+                           ("espeak", [first])]:
+            if shutil.which(tool):
+                self._speech_proc = subprocess.Popen([tool] + args)
+                return
+        self._log("[voice] No spd-say/espeak-ng found — install speech-dispatcher "
+                  "to hear replies.")
+
+    def _stop_speech(self):
+        if self._speech_proc and self._speech_proc.poll() is None:
+            self._speech_proc.terminate()
+        self._speech_proc = None
+        if shutil.which("spd-say"):
+            subprocess.run(["spd-say", "-C"], check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    # language/accessibility/desktop handler
+    def _set_language(self):
+        self.language = self.language_var.get()
+        self._draw_nav()
+        self._set_status(STRINGS.get(self.language, {}).get("ready", "Ready"), GREEN)
+        self._save_settings()
+        self._log(f"[i18n] Language: {self.language} (nav/status; full strings rolling out)")
+
+    def _text_scale(self, delta):
+        self.text_scale = max(-2, min(4, self.text_scale + delta))
+        self.log.configure(font=(MONO, 9 + self.text_scale))
+        self.command.configure(font=(BODY, 13 + self.text_scale))
+
+    def _install_desktop_handler(self):
+        dest = (Path.home() / ".local" / "share" / "applications"
+                / "freefall-gui.desktop")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        exe = os.environ.get("APPIMAGE", sys.argv[0])
+        dest.write_text(
+            "[Desktop Entry]\nType=Application\nName=Freefall\n"
+            f"Exec={exe} %u\nMimeType=x-scheme-handler/freefall;\n"
+            "Categories=Utility;\nTerminal=false\n")
+        self._log(f"[deep-link] Handler installed: {dest} "
+                  "(freefall://run?command=... now prefills the command)")
+        messagebox.showinfo("freefall:// handler", f"Installed:\n{dest}")
+
     def _on_mode_change(self):
         hint = dict((v, h) for v, _, h in MODES)[self.mode_var.get()]
         self.mode_hint.configure(text=hint)
@@ -967,14 +1469,17 @@ class FreefallGUI(tk.Tk):
             card.set_selected(value == self.mode_var.get())
 
     def _on_preset_change(self, _event=None):
-        for label, spec, key_env in PROVIDER_PRESETS:
+        for label, spec, key_env, base_url in PROVIDER_PRESETS:
             if label == self.preset_var.get():
                 if spec:
                     self.provider_var.set(spec)
+                if base_url:
+                    self.base_url_var.set(base_url)
                 self.key_hint.configure(
                     text=f"Saved nowhere; passed as {key_env}." if key_env
                     else "Not needed for this choice.")
                 break
+        self._voice_warning()
 
     def _load_settings(self):
         try:
@@ -989,6 +1494,24 @@ class FreefallGUI(tk.Tk):
         self.base_url_var.set(data.get("base_url", ""))
         self.history = [h for h in data.get("history", []) if isinstance(h, str)][:8]
         self._refresh_history()
+        self.routines = data.get("routines", {}) if isinstance(data.get("routines"), dict) else {}
+        self.routine_pick.configure(values=sorted(self.routines))
+        self.fallback_var.set(data.get("fallback", ""))
+        self.budget_var.set(str(data.get("budget", "0")))
+        self.never_touch_var.set(data.get("never_touch", ""))
+        self.live_provider_var.set(data.get("live_provider", "gemini-live"))
+        self.stt_var.set(data.get("stt", "on-device"))
+        self.speak_var.set(bool(data.get("speak", False)))
+        self.confirm_unavailable_var.set(bool(data.get("confirm_unavailable", False)))
+        self.terminal_fg_var.set(bool(data.get("terminal_fg", True)))
+        self.tutor_var.set(bool(data.get("tutor", False)))
+        self.language = data.get("language", "en")
+        self.language_var.set(self.language)
+        self.spend_date = data.get("spend_date", "")
+        self.spend_today = float(data.get("spend_today", 0) or 0)
+        self._spend_refresh()
+        self._voice_warning()
+        self._draw_nav()
         if data.get("provider"):
             self.provider_var.set(data["provider"])
         if data.get("preset") in [p[0] for p in PROVIDER_PRESETS]:
@@ -1009,6 +1532,19 @@ class FreefallGUI(tk.Tk):
                 "onboarded": bool(getattr(self, "onboarded", False)),
                 "base_url": self.base_url_var.get().strip(),
                 "history": getattr(self, "history", [])[:8],
+                "routines": getattr(self, "routines", {}),
+                "fallback": self.fallback_var.get().strip(),
+                "budget": self.budget_var.get().strip(),
+                "never_touch": self.never_touch_var.get().strip(),
+                "live_provider": self.live_provider_var.get(),
+                "stt": self.stt_var.get(),
+                "speak": bool(self.speak_var.get()),
+                "confirm_unavailable": bool(self.confirm_unavailable_var.get()),
+                "terminal_fg": bool(self.terminal_fg_var.get()),
+                "tutor": bool(self.tutor_var.get()),
+                "language": getattr(self, "language", "en"),
+                "spend_date": getattr(self, "spend_date", ""),
+                "spend_today": getattr(self, "spend_today", 0.0),
             }, indent=2))
         except Exception:
             pass
@@ -1052,12 +1588,48 @@ class FreefallGUI(tk.Tk):
         private = self.private_var.get().strip()
         if mode == "background" and not private:
             messagebox.showinfo("Freefall", "Background mode acts inside one app — "
-                                            "name it in “Private app” on the left.")
+                                            "name it in Safety → Private app.")
             return
+        blocked = [b.strip().lower() for b in self.never_touch_var.get().split(",") if b.strip()]
+        if private.lower() in blocked or any(b in text.lower() for b in blocked):
+            self._banner(f"Refused: never-touch app ({private or 'named in command'}).")
+            self._log("[safety] Refused: never-touch app list match.")
+            return
+        if (mode == "background" and self.terminal_fg_var.get()
+                and private.lower() in TERMINAL_APPS):
+            self._banner("Refused: terminals are foreground-only (Safety setting).")
+            self._log("[safety] Background mode refused for terminal app; "
+                      "use Guide/Dry-run or untick the guard in Safety.")
+            return
+        if not demo and self._budget_exceeded():
+            self._banner("Daily budget reached — raise it in Models or wait until tomorrow.")
+            self._log("[spend] Run blocked by daily budget cap.")
+            return
+        if self._port_busy():
+            self._banner(f"Port {BRAIN_PORT} is already in use by another app — "
+                         "close it (Docker Desktop also uses 8765) and retry.")
+            self._log(f"[preflight] Port {BRAIN_PORT} busy; not starting a second brain.")
+            return
+        self._capture_preflight(demo)
+        ctx = self.context_var.get().strip()
+        if ctx:
+            text = text + "\n\nContext (selected text):\n" + ctx
+        if (not demo and self.confirm_unavailable_var.get()
+                and provider.split(":")[0].lower() in LOCAL_VENDORS):
+            if not messagebox.askyesno("Confirm",
+                    "Risk decider may be unavailable with a local provider. Run anyway?"):
+                return
         self.history = [text] + [h for h in getattr(self, "history", []) if h != text]
         self.history = self.history[:8]
         self._refresh_history()
         self._save_settings()
+        self._stop_speech()
+        self._run_lines = []
+        self._say_lines = []
+        self._tutor_steps = []
+        self.last_run = {"command": text, "mode": mode, "provider": provider,
+                         "private": private, "started": time.strftime("%Y-%m-%d %H:%M:%S")}
+        self._banner("")
         self.running = True
         self.run_btn.configure(state="disabled")
         self.demo_btn.configure(state="disabled")
@@ -1071,6 +1643,10 @@ class FreefallGUI(tk.Tk):
         env["PYTHONNOUSERSITE"] = "1"
         key = self.key_var.get().strip()
         vendor = provider.split(":", 1)[0].lower()
+        if vendor in LOCAL_VENDORS:
+            # #1220: a local model must never inherit hosted keys from the shell.
+            for name in HOSTED_KEY_ENVS:
+                env.pop(name, None)
         key_env = KEY_ENV_BY_VENDOR.get(vendor)
         if key and key_env:
             env[key_env] = key
@@ -1082,9 +1658,29 @@ class FreefallGUI(tk.Tk):
     def _pump(self, proc, prefix):
         try:
             for line in proc.stdout:
-                self._log(f"{prefix} {line.rstrip()}")
+                line = line.rstrip()
+                self._run_lines.append(f"{prefix} {line}")
+                self._log(f"{prefix} {line}")
+                self._observe_line(line)
         except Exception:
             pass
+
+    def _observe_line(self, line):
+        low = line.lower()
+        m = re.search(r"(?:cost|spend|charged)[^$0-9]*\$\s*([0-9]+(?:\.[0-9]+)?)", low)
+        if not m:
+            m = re.search(r"\$\s*([0-9]+(?:\.[0-9]+)?)\s*(?:usd|cost|charged)", low)
+        if m:
+            self.after(0, lambda v=float(m.group(1)): self._spend_add(v))
+        if "say:" in low:
+            text = line.split("say:", 1)[1].strip()
+            self._say_lines.append(text)
+            if getattr(self, "speak_var", None) and self.speak_var.get():
+                self.after(0, lambda t=text: self._speak(t))
+        if re.match(r"(?i)\s*(step\s+\d+|\d+[.)])\s+", line):
+            self._tutor_steps.append(line.strip())
+        if ("confirm" in low or "approve" in low) and "?" in line:
+            self.after(0, lambda t=line: self._confirm_dialog(t))
 
     def _wait_listening(self, timeout=20.0) -> bool:
         import time
@@ -1102,7 +1698,7 @@ class FreefallGUI(tk.Tk):
             time.sleep(0.15)
         return False
 
-    def _run_worker(self, demo, text, provider, mode, private):
+    def _run_worker(self, demo, text, provider, mode, private, _attempt=0):
         upstream = self.upstream
         python = str(upstream / "python" / "bin" / "python3")
         client = str(upstream / "usr" / "bin" / "freefall-linux")
@@ -1113,14 +1709,17 @@ class FreefallGUI(tk.Tk):
                          'sys.argv[0] = "freefall-brain"; sys.exit(main())',
                          "serve", "--host", "127.0.0.1", "--port", str(BRAIN_PORT),
                          "--provider", provider, "--only-named-hosted"]
-            if demo:
-                brain_cmd += ["--decider", "local"]
+            if demo or provider.split(":")[0].lower() in LOCAL_VENDORS:
+                brain_cmd += ["--decider", "local"]  # #1220
             self.brain_proc = subprocess.Popen(
                 brain_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, env=self._env_for_brain(provider), start_new_session=True)
             threading.Thread(target=self._pump, args=(self.brain_proc, "[brain]"), daemon=True).start()
             if not self._wait_listening():
                 self._log("The brain did not start. Check the model name and key above.")
+                self._stop_processes()
+                if self._maybe_fallback(demo, text, provider, mode, private, _attempt):
+                    return
                 return
             self._log("Brain listening on 127.0.0.1:8765.")
             client_cmd = [client, "--mode", mode, "--text", text]
@@ -1137,14 +1736,29 @@ class FreefallGUI(tk.Tk):
             self._pump(self.client_proc, "[client]")
             code = self.client_proc.wait()
             self._log(f"Client finished (exit {code}).")
+            joined = "\n".join(self._run_lines).lower()
+            provider_failed = any(w in joined for w in
+                                  ("429", "rate limit", "rate-limit", "provider error"))
+            if provider_failed and self._maybe_fallback(
+                    demo, text, provider, mode, private, _attempt):
+                return
+            if code == 0 and not demo and not any(
+                    w in joined for w in ("session", "frame", "say:")):
+                # #793: exit 0 but nothing was captured
+                self.after(0, lambda: self._banner(
+                    "No frame was captured — check the portal/PipeWire hints in Activity."))
+                self._log("[capture] Client exited 0 with no frame/session: capture "
+                          "likely failed silently. On Wayland approve the ScreenCast "
+                          "picker; install libpipewire-0.3-0t64; try X11 session.")
             if code != 0:
                 self._log("If that mentions libpipewire, install PipeWire's library, "
                           "e.g. on Ubuntu/Debian: sudo apt install libpipewire-0.3-0t64")
         except Exception as exc:
             self._log(f"Error: {exc}")
         finally:
-            self._stop_processes()
-            self.after(0, self._run_finished)
+            if not getattr(self, "_retrying", False):
+                self._stop_processes()
+                self.after(0, self._run_finished)
 
     def _stop_processes(self):
         for proc in (self.client_proc, self.brain_proc):
@@ -1164,13 +1778,23 @@ class FreefallGUI(tk.Tk):
         self.run_btn.configure(state="normal")
         self.demo_btn.configure(state="normal")
         self.stop_btn.configure(state="disabled")
-        PillButton(actions, "Doctor", self._run_doctor, width=110, height=52,
-                   style="ghost", fg=INK, font=(SEMIBOLD, 11)).pack(side="left", padx=10)
-        self._set_status("Ready", GREEN)
+        if self.last_run is not None:
+            self.last_run["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            self.last_run["say"] = list(self._say_lines)
+        self._set_status(STRINGS.get(self.language, {}).get("ready", "Ready"), GREEN)
+        if self.queue:
+            nxt = self.queue.pop(0)
+            self._queue_refresh()
+            self._log(f"[queue] Next queued request: {nxt}")
+            self._fill_command(nxt)
+            self.after(400, self._on_run)
 
     def _on_stop(self):
         self._log("Stopping…")
+        self._stop_speech()
         self._stop_processes()
+        self._banner("Stopped — press Run to resume.")
+        self._set_status("Stopped", RED)
 
     def _on_close(self):
         self._save_settings()

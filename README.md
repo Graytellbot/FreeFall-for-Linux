@@ -119,6 +119,13 @@ The script downloads the official upstream Freefall v0.3.0 Linux AppImage, verif
 
 MIT — see [LICENSE](LICENSE). The upstream Freefall client and brain are included unmodified under the same license; see [NOTICE.md](NOTICE.md).
 
+## Design
+
+Space Grotesk display type, Inter body text and JetBrains Mono labels/log —
+all bundled inside the AppImage (SIL OFL), so the GUI looks identical on
+every Linux machine. Dark charcoal sidebar, warm off-white workspace, and
+the orange gradient reserved for the active mode and the Run button.
+
 ## Keywords
 
 Linux AI agent · computer-use agent · voice control for Linux · AI desktop

@@ -17,6 +17,8 @@ if [ ! -f "$UPSTREAM_APPIMAGE" ]; then
 fi
 # Logo mark ships as base64 text in this repo; decode it for the bundle.
 [ -f gui/logo-mark.png ] || base64 -d gui/logo-mark.png.b64 > gui/logo-mark.png
+# Bundled fonts ship as base64 text in this repo; decode them for the bundle.
+for f in gui/fonts/*.ttf.b64; do [ -f "${f%.b64}" ] || base64 -d "$f" > "${f%.b64}"; done
 echo "$EXPECTED_SHA  $UPSTREAM_APPIMAGE" | sha256sum --check --status || {
   echo "upstream AppImage checksum mismatch" >&2; exit 1; }
 echo "upstream Freefall v0.3.0 AppImage verified"
@@ -39,6 +41,8 @@ mkdir -p AppDir/usr/share/freefall-gui AppDir/usr/share/freefall-upstream upstre
 (cd upstream-extract && "../$UPSTREAM_APPIMAGE" --appimage-extract >/dev/null)
 cp -a upstream-extract/squashfs-root/. AppDir/usr/share/freefall-upstream/
 cp gui/freefall_gui.py gui/logo-mark.png AppDir/usr/share/freefall-gui/
+mkdir -p AppDir/usr/share/freefall-gui/fonts
+cp gui/fonts/*.ttf gui/fonts/OFL-*.txt AppDir/usr/share/freefall-gui/fonts/
 cp LICENSE AppDir/usr/share/freefall-gui/LICENSE-upstream.txt
 cat > AppDir/usr/share/freefall-gui/NOTICE.txt <<'EOF'
 Freefall GUI for Linux
@@ -46,6 +50,7 @@ GUI layer: built for Kabita, 2026-12-22.
 Bundled upstream: Freefall v0.3.0 by walidboulanouar/freefall contributors,
 MIT License (see LICENSE-upstream.txt), https://github.com/walidboulanouar/freefall
 The upstream Linux client and Python brain are included unmodified.
+Fonts: Space Grotesk, Inter, JetBrains Mono (SIL OFL 1.1, see fonts/OFL-*.txt).
 EOF
 
 cat > AppDir/AppRun <<'EOF'

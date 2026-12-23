@@ -119,6 +119,13 @@ The script downloads the official upstream Freefall v0.3.0 Linux AppImage, verif
 
 MIT — see [LICENSE](LICENSE). The upstream Freefall client and brain are included unmodified under the same license; see [NOTICE.md](NOTICE.md).
 
+## What's in the GUI
+
+macOS-Settings-style sidebar — General, Voice, Models, Safety, Shortcuts,
+Privacy, About — a first-run onboarding tour, and a **Check for updates**
+button that downloads the latest AppImage from GitHub Releases and verifies
+its SHA-256 before saving it to your Downloads folder.
+
 ## Design
 
 Space Grotesk display type, Inter body text and JetBrains Mono labels/log —

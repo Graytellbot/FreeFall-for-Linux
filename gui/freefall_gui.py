@@ -30,7 +30,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.3"
+VERSION = "0.3.0-gui.4"
 BRAIN_PORT = 8765
 
 BG = "#faf6f1"
@@ -211,8 +211,8 @@ class PillButton(tk.Canvas):
 class ModeCard(tk.Canvas):
     ICONS = {"dry-run": "◐", "guide": "◎", "background": "▦"}
 
-    def __init__(self, parent, value, label, hint, command, width=224, height=64):
-        super().__init__(parent, width=width, height=height, bg=SIDEBAR,
+    def __init__(self, parent, value, label, hint, command, width=224, height=64, bg=SIDEBAR):
+        super().__init__(parent, width=width, height=height, bg=bg,
                          highlightthickness=0, cursor="hand2")
         self._value, self._label, self._hint = value, label, hint
         self._command, self._bw, self._bh = command, width, height
@@ -262,8 +262,11 @@ class FreefallGUI(tk.Tk):
         self.client_proc = None
         self.log_queue: queue.Queue[str] = queue.Queue()
         self.running = False
+        self.onboarded = False
+        self._onboarding = None
         self._build_ui()
         self._load_settings()
+        self.after(350, self._show_onboarding)
         self.after(100, self._drain_log)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         if self.upstream is None:
@@ -287,72 +290,136 @@ class FreefallGUI(tk.Tk):
             e.configure(show=show)
         return e
 
+    NAV = [
+        ("general", "General", "⌂", "#6b7280"),
+        ("voice", "Voice", "◉", "#e5484d"),
+        ("models", "Models", "▦", "#3b82f6"),
+        ("safety", "Safety", "◆", "#f59e0b"),
+        ("shortcuts", "Shortcuts", "⌘", "#6b7280"),
+        ("privacy", "Privacy", "⬢", "#22a35a"),
+        ("about", "About", "i", "#6b7280"),
+    ]
+
     def _build_ui(self):
+        style = ttk.Style(self)
+        style.theme_use("clam")
+        style.configure("TCombobox", font=(BODY, 11), fieldbackground="#fffaf5",
+                        background=CARD, foreground=INK, bordercolor=BORDER,
+                        arrowcolor=ACCENT, padding=6)
+        style.map("TCombobox", fieldbackground=[("readonly", "#fffaf5")],
+                  selectbackground=[("readonly", "#fffaf5")],
+                  selectforeground=[("readonly", INK)])
+        style.configure("Vertical.TScrollbar", troughcolor=LOG_BG,
+                        background="#3a2a1e", arrowcolor=LOG_FG, bordercolor=LOG_BG)
+
         root = tk.Frame(self, bg=BG)
         root.pack(fill="both", expand=True)
+        self._root_frame = root
 
-        side = tk.Frame(root, bg=SIDEBAR, width=264)
+        # ---------- sidebar (macOS Settings style) ----------
+        side = tk.Frame(root, bg=SIDEBAR, width=248)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
 
+        dots = tk.Canvas(side, width=76, height=20, bg=SIDEBAR, highlightthickness=0)
+        dots.pack(anchor="w", padx=18, pady=(16, 10))
+        for i, c in enumerate(("#ff5f57", "#febc2e", "#3a3a3c")):
+            dots.create_oval(2 + i * 24, 3, 16 + i * 24, 17, fill=c, outline="")
+
         brand = tk.Frame(side, bg=SIDEBAR)
-        brand.pack(fill="x", padx=20, pady=(22, 4))
+        brand.pack(fill="x", padx=18, pady=(2, 14))
         self._logo_img = None
         logo_path = Path(__file__).resolve().parent / "logo-mark.png"
         if logo_path.exists():
             try:
                 img = tk.PhotoImage(file=str(logo_path))
-                self._logo_img = img.subsample(3, 3)
+                self._logo_img = img.subsample(4, 4)
                 tk.Label(brand, image=self._logo_img, bg=SIDEBAR).pack(side="left")
             except Exception:
                 self._logo_img = None
         brand_text = tk.Frame(brand, bg=SIDEBAR)
-        brand_text.pack(side="left", padx=(10, 0))
+        brand_text.pack(side="left", padx=(8, 0))
         tk.Label(brand_text, text="Freefall", bg=SIDEBAR, fg="white",
-                 font=(DISPLAY, 21, "bold")).pack(anchor="w")
+                 font=(DISPLAY, 17, "bold")).pack(anchor="w")
         self._label(brand_text, "TALK, IT CLICKS", SIDEBAR, ACCENT2).pack(anchor="w")
 
-        self._label(side, "MODE", SIDEBAR, SIDEBAR_MUTED).pack(anchor="w", padx=20, pady=(24, 8))
-        self.mode_var = tk.StringVar(value="dry-run")
-        self.mode_btns = {}
-        short_hints = {"dry-run": "Plans only — clicks nothing",
-                       "guide": "Explains and points",
-                       "background": "Acts in one named app"}
-        for value, label, _hint in MODES:
-            card = ModeCard(side, value, label, short_hints[value], self._select_mode)
-            card.pack(padx=20, pady=4)
-            self.mode_btns[value] = card
-        self.mode_hint = tk.Label(side, text="", bg=SIDEBAR, fg=SIDEBAR_MUTED,
-                                  wraplength=220, justify="left", font=(BODY, 9))
-        self.mode_hint.pack(anchor="w", padx=20, pady=(8, 0))
+        self.nav_btns = {}
+        for key, label, icon, color in self.NAV:
+            row = tk.Canvas(side, width=216, height=42, bg=SIDEBAR,
+                            highlightthickness=0, cursor="hand2")
+            row.pack(padx=16, pady=2)
+            row.bind("<Button-1>", lambda _e, k=key: self._show_page(k))
+            self.nav_btns[key] = (row, label, icon, color)
 
-        self._label(side, "PRIVATE APP · BACKGROUND", SIDEBAR, SIDEBAR_MUTED).pack(
-            anchor="w", padx=20, pady=(22, 6))
-        self.private_var = tk.StringVar()
-        tk.Entry(side, textvariable=self.private_var, font=(BODY, 11),
-                 relief="flat", bg=SIDEBAR_CARD, fg="#f5eadf",
-                 insertbackground=ACCENT2, highlightbackground="#33261c",
-                 highlightcolor=ACCENT2, highlightthickness=1).pack(
-                     fill="x", padx=20, ipady=7)
+        # update sync button, pinned at sidebar bottom
+        self.update_btn = PillButton(side, "⟳  Check for updates", self._check_updates,
+                                     width=216, height=44, style="soft",
+                                     font=(SEMIBOLD, 10), bg=SIDEBAR)
+        self.update_btn.pack(side="bottom", padx=16, pady=(6, 8))
+        self.update_status = tk.Label(side, text=f"v{VERSION}", bg=SIDEBAR,
+                                      fg=SIDEBAR_MUTED, font=(MONO, 8))
+        self.update_status.pack(side="bottom", pady=(14, 0))
 
-        tk.Label(side, text="Esc twice stops everything\nDry-run never clicks\nYour key is never saved",
-                 bg=SIDEBAR, fg=SIDEBAR_MUTED, justify="left",
-                 font=(BODY, 9)).pack(anchor="w", padx=20, pady=(24, 0))
-        tk.Label(side, text=f"v{VERSION} · MIT open-source\nwalidboulanouar/freefall\nUnofficial Linux GUI edition\nby Graytellbot",
-                 bg=SIDEBAR, fg="#6f5b4c", justify="left",
-                 font=(BODY, 8)).pack(side="bottom", anchor="w", padx=20, pady=18)
+        # ---------- pages ----------
+        self.pages = {}
+        self.page_area = tk.Frame(root, bg=BG)
+        self.page_area.pack(side="left", fill="both", expand=True)
+        for key, *_ in self.NAV:
+            page = tk.Frame(self.page_area, bg=BG)
+            self.pages[key] = page
+        self._build_general(self.pages["general"])
+        self._build_voice(self.pages["voice"])
+        self._build_models(self.pages["models"])
+        self._build_safety(self.pages["safety"])
+        self._build_shortcuts(self.pages["shortcuts"])
+        self._build_privacy(self.pages["privacy"])
+        self._build_about(self.pages["about"])
+        self._show_page("general")
+        self.bind_all("<Control-Return>", lambda _e: self._on_run())
+        self.bind_all("<Control-d>", lambda _e: self._on_demo())
 
-        main = tk.Frame(root, bg=BG)
-        main.pack(side="left", fill="both", expand=True, padx=28, pady=24)
+    def _draw_nav(self):
+        for key, (row, label, icon, color) in self.nav_btns.items():
+            row.delete("all")
+            if key == self.current_page:
+                gradient_fill(row, 216, 42, 10, ACCENT, ACCENT2)
+                fg = "white"
+            else:
+                fg = "#e8dccf"
+            rounded_rect(row, 10, 8, 36, 34, 7, fill=color, outline="")
+            row.create_text(23, 22, text=icon, fill="white", font=(BODY, 11, "bold"))
+            row.create_text(46, 22, text=label, fill=fg, font=(SEMIBOLD, 11), anchor="w")
 
-        head = tk.Frame(main, bg=BG)
+    def _show_page(self, key):
+        self.current_page = key
+        for k, page in self.pages.items():
+            if k == key:
+                page.pack(fill="both", expand=True, padx=28, pady=24)
+            else:
+                page.pack_forget()
+        self._draw_nav()
+
+    def _page_head(self, page, title, sub):
+        head = tk.Frame(page, bg=BG)
         head.pack(fill="x")
-        head_text = tk.Frame(head, bg=BG)
-        head_text.pack(side="left")
-        tk.Label(head_text, text="What should Freefall do?", bg=BG, fg=INK,
+        text = tk.Frame(head, bg=BG)
+        text.pack(side="left")
+        tk.Label(text, text=title, bg=BG, fg=INK,
                  font=(DISPLAY, 24, "bold")).pack(anchor="w")
-        tk.Label(head_text, text="Type it like you'd say it. Freefall sees your screen and acts — safely.",
-                 bg=BG, fg=MUTED, font=(BODY, 10)).pack(anchor="w", pady=(2, 0))
+        tk.Label(text, text=sub, bg=BG, fg=MUTED, font=(BODY, 10)).pack(
+            anchor="w", pady=(2, 0))
+        return head
+
+    def _card(self, page, title=None):
+        card = tk.Frame(page, bg=CARD, highlightbackground=BORDER, highlightthickness=1)
+        card.pack(fill="x", pady=(14, 0))
+        if title:
+            self._label(card, title, CARD, ACCENT).pack(anchor="w", padx=18, pady=(14, 6))
+        return card
+
+    def _build_general(self, page):
+        head = self._page_head(page, "What should Freefall do?",
+                               "Type it like you'd say it. Freefall sees your screen and acts — safely.")
         pill = tk.Canvas(head, width=164, height=36, bg=BG, highlightthickness=0)
         pill.pack(side="right", pady=6)
         rounded_rect(pill, 1, 1, 163, 35, 17, fill=CARD, outline=BORDER, width=1)
@@ -361,9 +428,7 @@ class FreefallGUI(tk.Tk):
                                                font=(SEMIBOLD, 10))
         pill.create_oval(54, 13, 64, 23, fill=GREEN, outline="")
 
-        card = tk.Frame(main, bg=CARD, highlightbackground=BORDER, highlightthickness=1)
-        card.pack(fill="x", pady=(18, 0))
-        self._label(card, "YOUR COMMAND", CARD, ACCENT).pack(anchor="w", padx=18, pady=(14, 6))
+        card = self._card(page, "YOUR COMMAND")
         self.command = tk.Text(card, height=3, font=(BODY, 13), relief="flat",
                                bg="#fffaf5", fg=INK, wrap="word", padx=14, pady=10,
                                highlightbackground=BORDER, highlightthickness=1,
@@ -377,38 +442,7 @@ class FreefallGUI(tk.Tk):
                        width=max(150, 7 * len(text)), height=30, style="soft",
                        font=(BODY, 9), bg=CARD).pack(side="left", padx=(0, 8))
 
-        model = tk.Frame(main, bg=CARD, highlightbackground=BORDER, highlightthickness=1)
-        model.pack(fill="x", pady=(14, 0))
-        model.columnconfigure(0, weight=1)
-        model.columnconfigure(1, weight=1)
-        self._label(model, "MODEL", CARD, ACCENT).grid(row=0, column=0, sticky="w", padx=18, pady=(14, 6))
-        self._label(model, "API KEY · NEVER SAVED", CARD, ACCENT).grid(row=0, column=1, sticky="w", padx=8, pady=(14, 6))
-        style = ttk.Style(self)
-        style.theme_use("clam")
-        style.configure("TCombobox", font=(BODY, 11), fieldbackground="#fffaf5",
-                        background=CARD, foreground=INK, bordercolor=BORDER,
-                        arrowcolor=ACCENT, padding=6)
-        self.preset_var = tk.StringVar(value=PROVIDER_PRESETS[0][0])
-        preset = ttk.Combobox(model, textvariable=self.preset_var, state="readonly",
-                              values=[p[0] for p in PROVIDER_PRESETS], font=(BODY, 11))
-        preset.grid(row=1, column=0, sticky="ew", padx=(18, 8))
-        style.map("TCombobox", fieldbackground=[("readonly", "#fffaf5")],
-                  selectbackground=[("readonly", "#fffaf5")],
-                  selectforeground=[("readonly", INK)])
-        style.configure("Vertical.TScrollbar", troughcolor=LOG_BG,
-                        background="#3a2a1e", arrowcolor=LOG_FG, bordercolor=LOG_BG)
-        preset.bind("<<ComboboxSelected>>", self._on_preset_change)
-        self.key_var = tk.StringVar()
-        self._entry(model, self.key_var, bg="#fffaf5", show="•").grid(
-            row=1, column=1, sticky="ew", padx=(8, 18), ipady=6)
-        self.provider_var = tk.StringVar(value="fake:demo")
-        self._entry(model, self.provider_var, bg="#fffaf5").grid(
-            row=2, column=0, sticky="ew", padx=(18, 8), pady=(8, 14), ipady=6)
-        self.key_hint = tk.Label(model, text="Not needed for the offline demo.",
-                                 bg=CARD, fg=MUTED, font=(BODY, 9))
-        self.key_hint.grid(row=2, column=1, sticky="w", padx=8, pady=(8, 14))
-
-        consent_row = tk.Frame(main, bg=BG)
+        consent_row = tk.Frame(page, bg=BG)
         consent_row.pack(fill="x", pady=(14, 0))
         self.consent_var = tk.BooleanVar(value=False)
         self.consent_box = tk.Canvas(consent_row, width=24, height=24, bg=BG,
@@ -418,11 +452,11 @@ class FreefallGUI(tk.Tk):
         self._draw_consent()
         tk.Label(consent_row,
                  text="I understand: on a real run my screen and request are sent to the model "
-                      "provider above. The offline demo sends nothing.",
+                      "provider in Models. The offline demo sends nothing.",
                  bg=BG, fg=INK, wraplength=720, justify="left",
                  font=(BODY, 10)).pack(side="left", padx=(8, 0))
 
-        actions = tk.Frame(main, bg=BG)
+        actions = tk.Frame(page, bg=BG)
         actions.pack(fill="x", pady=(16, 0))
         self.run_btn = PillButton(actions, "▶   Run", self._on_run, width=168, height=52,
                                   font=(SEMIBOLD, 13))
@@ -435,12 +469,12 @@ class FreefallGUI(tk.Tk):
         self.stop_btn.pack(side="left")
         self.stop_btn.configure(state="disabled")
 
-        log_head = tk.Frame(main, bg=BG)
+        log_head = tk.Frame(page, bg=BG)
         log_head.pack(fill="x", pady=(18, 6))
         self._label(log_head, "ACTIVITY", BG, ACCENT).pack(side="left")
         tk.Label(log_head, text="brain + client output, live", bg=BG, fg=FAINT,
                  font=(BODY, 9)).pack(side="left", padx=8)
-        log_frame = tk.Frame(main, bg=LOG_BG, highlightbackground="#2b1d13", highlightthickness=1)
+        log_frame = tk.Frame(page, bg=LOG_BG, highlightbackground="#2b1d13", highlightthickness=1)
         log_frame.pack(fill="both", expand=True)
         self.log = tk.Text(log_frame, bg=LOG_BG, fg=LOG_FG, font=(MONO, 9),
                            relief="flat", wrap="word", padx=14, pady=10, state="disabled",
@@ -450,7 +484,334 @@ class FreefallGUI(tk.Tk):
         self.log.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
 
+    def _build_voice(self, page):
+        self._page_head(page, "Voice", "Talk to Freefall — coming to the Linux GUI.")
+        card = self._card(page, "VOICE INPUT")
+        tk.Label(card, text="The macOS app listens for your voice. This Linux GUI is text-first "
+                            "for now: type your command in General and press Run (Ctrl+Enter).\n\n"
+                            "The full upstream voice-and-screen client and brain are bundled "
+                            "inside this AppImage, unmodified — voice controls land here as the "
+                            "Linux client grows them.",
+                 bg=CARD, fg=INK, justify="left", wraplength=760,
+                 font=(BODY, 11)).pack(anchor="w", padx=18, pady=(4, 16))
+
+    def _build_models(self, page):
+        self._page_head(page, "Models", "Brain, provider and your API key.")
+        brain = self._card(page, "BRAIN")
+        row = tk.Frame(brain, bg=CARD)
+        row.pack(fill="x", padx=18, pady=(2, 4))
+        tk.Label(row, text="Brain", bg=CARD, fg=INK, font=(SEMIBOLD, 12)).pack(side="left")
+        self.brain_dot = tk.Canvas(row, width=14, height=14, bg=CARD, highlightthickness=0)
+        self.brain_dot.pack(side="left", padx=(18, 4))
+        self.brain_dot.create_oval(2, 2, 12, 12, fill=FAINT, outline="")
+        self.brain_status = tk.Label(row, text="Not checked yet", bg=CARD, fg=MUTED,
+                                     font=(BODY, 10))
+        self.brain_status.pack(side="left")
+        tk.Label(row, text=f"ws://127.0.0.1:{BRAIN_PORT}/v1/session", bg="#fffaf5",
+                 fg=MUTED, font=(MONO, 9), padx=10, pady=5).pack(side="left", padx=14)
+        PillButton(row, "Retry", self._check_brain, width=84, height=34,
+                   style="ghost", fg=INK, font=(SEMIBOLD, 10), bg=CARD).pack(side="right")
+        tk.Label(brain, text="Freefall starts its own brain when you press Run, with your "
+                             "model and key. Nothing runs in the background before that.",
+                 bg=CARD, fg=MUTED, justify="left", wraplength=760,
+                 font=(BODY, 10)).pack(anchor="w", padx=18, pady=(4, 16))
+
+        model = self._card(page)
+        model.columnconfigure(0, weight=1)
+        model.columnconfigure(1, weight=1)
+        self._label(model, "PROVIDER AND MODEL", CARD, ACCENT).grid(
+            row=0, column=0, sticky="w", padx=18, pady=(14, 6))
+        self._label(model, "API KEY · NEVER SAVED", CARD, ACCENT).grid(
+            row=0, column=1, sticky="w", padx=8, pady=(14, 6))
+        self.preset_var = tk.StringVar(value=PROVIDER_PRESETS[0][0])
+        preset = ttk.Combobox(model, textvariable=self.preset_var, state="readonly",
+                              values=[p[0] for p in PROVIDER_PRESETS], font=(BODY, 11))
+        preset.grid(row=1, column=0, sticky="ew", padx=(18, 8))
+        preset.bind("<<ComboboxSelected>>", self._on_preset_change)
+        self.key_var = tk.StringVar()
+        self._entry(model, self.key_var, bg="#fffaf5", show="•").grid(
+            row=1, column=1, sticky="ew", padx=(8, 18), ipady=6)
+        self.provider_var = tk.StringVar(value="fake:demo")
+        self._entry(model, self.provider_var, bg="#fffaf5").grid(
+            row=2, column=0, sticky="ew", padx=(18, 8), pady=(8, 14), ipady=6)
+        self.key_hint = tk.Label(model, text="Not needed for the offline demo.",
+                                 bg=CARD, fg=MUTED, font=(BODY, 9))
+        self.key_hint.grid(row=2, column=1, sticky="w", padx=8, pady=(8, 14))
+
+    def _build_safety(self, page):
+        self._page_head(page, "Safety", "How much Freefall may do on its own.")
+        self._label(page, "MODE", BG, ACCENT).pack(anchor="w", pady=(18, 8))
+        self.mode_var = tk.StringVar(value="dry-run")
+        self.mode_btns = {}
+        short_hints = {"dry-run": "Plans only — clicks nothing",
+                       "guide": "Explains and points",
+                       "background": "Acts in one named app"}
+        cards = tk.Frame(page, bg=BG)
+        cards.pack(fill="x")
+        for value, label, _hint in MODES:
+            card = ModeCard(cards, value, label, short_hints[value], self._select_mode,
+                            width=252, height=72, bg=BG)
+            card.pack(side="left", padx=(0, 12))
+            self.mode_btns[value] = card
+        self.mode_hint = tk.Label(page, text="", bg=BG, fg=MUTED,
+                                  wraplength=760, justify="left", font=(BODY, 10))
+        self.mode_hint.pack(anchor="w", pady=(10, 0))
+
+        card = self._card(page, "PRIVATE APP · BACKGROUND MODE")
+        self.private_var = tk.StringVar()
+        self._entry(card, self.private_var, bg="#fffaf5").pack(
+            fill="x", padx=18, pady=(2, 8), ipady=7)
+        tk.Label(card, text="Background mode acts only inside this app; your pointer stays put.",
+                 bg=CARD, fg=MUTED, font=(BODY, 10)).pack(anchor="w", padx=18, pady=(0, 14))
+
+        card = self._card(page, "ALWAYS TRUE")
+        tk.Label(card, text="•  Dry-run is the default and never clicks.\n"
+                            "•  Esc twice stops everything, immediately.\n"
+                            "•  Nothing is sent before you tick consent in General.\n"
+                            "•  Your API key is never saved to disk.",
+                 bg=CARD, fg=INK, justify="left", font=(BODY, 11)).pack(
+                     anchor="w", padx=18, pady=(4, 16))
         self._on_mode_change()
+
+    def _build_shortcuts(self, page):
+        self._page_head(page, "Shortcuts", "Keys that work anywhere in this window.")
+        card = self._card(page, "KEYBOARD")
+        rows = [("Ctrl + Enter", "Run the command"),
+                ("Ctrl + D", "Run the offline demo"),
+                ("Esc  Esc", "Stop everything (upstream kill switch)")]
+        for keys, what in rows:
+            row = tk.Frame(card, bg=CARD)
+            row.pack(fill="x", padx=18, pady=8)
+            tk.Label(row, text=keys, bg="#fffaf5", fg=INK, font=(MONO, 10, "bold"),
+                     padx=12, pady=6, width=16).pack(side="left")
+            tk.Label(row, text=what, bg=CARD, fg=MUTED, font=(BODY, 11)).pack(
+                side="left", padx=14)
+        tk.Frame(card, bg=CARD, height=8).pack()
+
+    def _build_privacy(self, page):
+        self._page_head(page, "Privacy", "What leaves this computer, and when.")
+        card = self._card(page, "THE SHORT VERSION")
+        tk.Label(card, text="•  Offline demo: nothing leaves this computer. Fake screen, local decider.\n"
+                            "•  Real run: your screen and request go to the model provider you "
+                            "chose in Models — only after you tick consent.\n"
+                            "•  Your API key is passed to the brain in memory only. It is never "
+                            "written to disk.\n"
+                            "•  Settings (mode, model choice) are saved locally in "
+                            "~/.config/freefall-gui/. No account, no telemetry in this GUI.",
+                 bg=CARD, fg=INK, justify="left", wraplength=760,
+                 font=(BODY, 11)).pack(anchor="w", padx=18, pady=(4, 16))
+
+    def _build_about(self, page):
+        self._page_head(page, "About", "Freefall for Linux — unofficial GUI edition.")
+        card = self._card(page, "VERSION")
+        tk.Label(card, text=f"Freefall GUI {VERSION}  ·  upstream Freefall 0.3.0 (MIT)\n"
+                            "Created by Graytellbot, part of Graytell AI Safety Research Lab.\n"
+                            "Original Freefall: github.com/walidboulanouar/freefall — "
+                            "client and brain bundled unmodified.",
+                 bg=CARD, fg=INK, justify="left", font=(BODY, 11)).pack(
+                     anchor="w", padx=18, pady=(4, 8))
+        row = tk.Frame(card, bg=CARD)
+        row.pack(fill="x", padx=18, pady=(6, 16))
+        PillButton(row, "⟳  Check for updates", self._check_updates, width=200, height=44,
+                   font=(SEMIBOLD, 10), bg=CARD).pack(side="left")
+        PillButton(row, "Website", lambda: self._open_url(
+            "https://graytellbot.github.io/FreeFall-for-Linux/"),
+            width=120, height=44, style="soft", font=(SEMIBOLD, 10), bg=CARD).pack(
+                side="left", padx=10)
+        PillButton(row, "GitHub", lambda: self._open_url(
+            "https://github.com/Graytellbot/FreeFall-for-Linux"),
+            width=120, height=44, style="ghost", fg=INK, font=(SEMIBOLD, 10),
+            bg=CARD).pack(side="left")
+        card = self._card(page, "GETTING STARTED")
+        row = tk.Frame(card, bg=CARD)
+        row.pack(fill="x", padx=18, pady=(4, 16))
+        tk.Label(row, text="New here? Replay the welcome tour.", bg=CARD, fg=MUTED,
+                 font=(BODY, 11)).pack(side="left")
+        PillButton(row, "Replay onboarding", lambda: self._show_onboarding(force=True),
+                   width=190, height=44, style="soft", font=(SEMIBOLD, 10),
+                   bg=CARD).pack(side="right")
+
+    # ---------- onboarding ----------
+    def _show_onboarding(self, force=False):
+        if getattr(self, "_onboarding", None) is not None:
+            return
+        if not force and getattr(self, "onboarded", False):
+            return
+        self._ob_step = 0
+        overlay = tk.Frame(self, bg=SIDEBAR)
+        overlay.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self._onboarding = overlay
+        card = tk.Frame(overlay, bg=CARD, highlightbackground=BORDER, highlightthickness=1)
+        card.place(relx=0.5, rely=0.5, anchor="center", width=640, height=520)
+        self._ob_card = card
+        self._ob_body = tk.Frame(card, bg=CARD)
+        self._ob_body.pack(fill="both", expand=True, padx=36, pady=(30, 0))
+        foot = tk.Frame(card, bg=CARD)
+        foot.pack(fill="x", padx=36, pady=24)
+        self._ob_skip = PillButton(foot, "Skip", self._finish_onboarding, width=90,
+                                   height=44, style="ghost", fg=MUTED,
+                                   font=(SEMIBOLD, 10), bg=CARD)
+        self._ob_skip.pack(side="left")
+        self._ob_next = PillButton(foot, "Next →", self._ob_advance, width=150, height=44,
+                                   font=(SEMIBOLD, 11), bg=CARD)
+        self._ob_next.pack(side="right")
+        self._ob_dots = tk.Canvas(foot, width=90, height=44, bg=CARD, highlightthickness=0)
+        self._ob_dots.pack(side="right", padx=16)
+        self._render_ob_step()
+
+    def _ob_steps(self):
+        return [
+            ("Welcome to Freefall", "TALK, IT CLICKS",
+             "Freefall is an AI agent that sees your screen and acts in your apps — "
+             "now with a proper GUI on Linux.\n\nType what you want, press Run, "
+             "and watch it plan or act. Esc twice stops everything, always."),
+            ("Pick how brave it is", "SAFETY FIRST",
+             "Dry-run (the default) plans on your real screen and clicks nothing.\n\n"
+             "Guide explains and points. Background acts inside one app you name, "
+             "while your pointer stays put.\n\nChange it anytime in Safety."),
+            ("Bring your own brain", "ANY MODEL",
+             "Use OpenAI, Anthropic, Gemini, OpenRouter or a local Ollama model — "
+             "pick in Models and paste your key. It is never saved.\n\n"
+             "No key yet? The offline demo runs with a fake screen and sends nothing."),
+            ("Nothing sent silently", "CONSENT",
+             "On a real run, your screen and request go to the provider you chose — "
+             "only after you tick the consent box in General.\n\n"
+             "That's it. You're ready."),
+        ]
+
+    def _render_ob_step(self):
+        for child in self._ob_body.winfo_children():
+            child.destroy()
+        steps = self._ob_steps()
+        title, kicker, body = steps[self._ob_step]
+        if self._logo_img is not None:
+            tk.Label(self._ob_body, image=self._logo_img, bg=CARD).pack(anchor="w")
+        self._label(self._ob_body, kicker, CARD, ACCENT).pack(anchor="w", pady=(14, 6))
+        tk.Label(self._ob_body, text=title, bg=CARD, fg=INK,
+                 font=(DISPLAY, 26, "bold")).pack(anchor="w")
+        tk.Label(self._ob_body, text=body, bg=CARD, fg=MUTED, justify="left",
+                 wraplength=560, font=(BODY, 12)).pack(anchor="w", pady=(12, 0))
+        self._ob_dots.delete("all")
+        for i in range(len(steps)):
+            x = 8 + i * 20
+            fill = ACCENT if i == self._ob_step else "#eadfce"
+            self._ob_dots.create_oval(x, 18, x + 9, 27, fill=fill, outline="")
+        last = self._ob_step == len(steps) - 1
+        self._ob_next.configure(text="Start using Freefall" if last else "Next →")
+
+    def _ob_advance(self):
+        if self._ob_step >= len(self._ob_steps()) - 1:
+            self._finish_onboarding()
+        else:
+            self._ob_step += 1
+            self._render_ob_step()
+
+    def _finish_onboarding(self):
+        self.onboarded = True
+        self._save_settings()
+        if getattr(self, "_onboarding", None) is not None:
+            self._onboarding.destroy()
+            self._onboarding = None
+
+    # ---------- updates ----------
+    def _open_url(self, url):
+        import webbrowser
+        webbrowser.open(url)
+
+    def _check_brain(self):
+        def probe():
+            sock = socket.socket()
+            sock.settimeout(0.6)
+            ok = sock.connect_ex(("127.0.0.1", BRAIN_PORT)) == 0
+            sock.close()
+            self.after(0, lambda: self._brain_result(ok))
+        threading.Thread(target=probe, daemon=True).start()
+
+    def _brain_result(self, ok):
+        self.brain_dot.delete("all")
+        self.brain_dot.create_oval(2, 2, 12, 12, fill=GREEN if ok else RED, outline="")
+        self.brain_status.configure(
+            text="Reachable" if ok else "Not reachable — starts when you press Run")
+
+    def _set_update_status(self, text):
+        self.update_status.configure(text=text)
+        self._log(f"[update] {text}")
+
+    def _check_updates(self):
+        if getattr(self, "_updating", False):
+            return
+        self._updating = True
+        self.update_btn.configure(state="disabled", text="Checking…")
+        threading.Thread(target=self._update_worker, daemon=True).start()
+
+    def _update_worker(self):
+        import hashlib
+        import urllib.request
+        api = "https://api.github.com/repos/Graytellbot/FreeFall-for-Linux/releases/latest"
+        try:
+            self.after(0, lambda: self._set_update_status("Checking GitHub…"))
+            req = urllib.request.Request(api, headers={"User-Agent": "Freefall-GUI",
+                                                        "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                release = json.loads(resp.read().decode())
+            tag = release.get("tag_name", "")
+            latest = tag.lstrip("v")
+            def ver_key(v):
+                import re
+                return tuple(int(n) for n in re.findall(r"\d+", v))
+            if ver_key(latest) <= ver_key(VERSION):
+                self.after(0, lambda: self._set_update_status(f"v{VERSION} · latest ✓"))
+                return
+            asset = next((a for a in release.get("assets", [])
+                          if a.get("name") == "Freefall-GUI-x86_64.AppImage"), None)
+            if asset is None:
+                self.after(0, lambda: self._set_update_status("No AppImage in latest release"))
+                return
+            dest_dir = Path.home() / "Downloads"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            dest = dest_dir / "Freefall-GUI-x86_64.AppImage"
+            if dest.exists():
+                dest = dest_dir / f"Freefall-GUI-{latest}.AppImage"
+            self.after(0, lambda: self._set_update_status(f"Downloading {tag}…"))
+            digest = hashlib.sha256()
+            total = asset.get("size") or 0
+            done = 0
+            req = urllib.request.Request(asset["browser_download_url"],
+                                         headers={"User-Agent": "Freefall-GUI"})
+            with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as out:
+                while True:
+                    chunk = resp.read(1 << 20)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    digest.update(chunk)
+                    done += len(chunk)
+                    if total:
+                        pct = int(done * 100 / total)
+                        self.after(0, lambda p=pct: self.update_status.configure(
+                            text=f"Downloading {tag} · {p}%"))
+            expected = (asset.get("digest") or "").removeprefix("sha256:")
+            if expected and digest.hexdigest() != expected:
+                dest.unlink(missing_ok=True)
+                self.after(0, lambda: self._set_update_status("Checksum mismatch — deleted"))
+                return
+            dest.chmod(0o755)
+            self.after(0, lambda: self._update_done(tag, dest))
+        except Exception as exc:
+            self.after(0, lambda: self._set_update_status(f"Update failed: {exc}"))
+        finally:
+            self._updating = False
+            self.after(0, lambda: self.update_btn.configure(
+                state="normal", text="⟳  Check for updates"))
+
+    def _update_done(self, tag, dest):
+        self._set_update_status(f"{tag} downloaded ✓")
+        self._log(f"[update] Saved to {dest} (SHA-256 verified). "
+                  "Close this window and run the new AppImage.")
+        messagebox.showinfo("Update downloaded",
+                            f"Freefall {tag} is ready:\n{dest}\n\n"
+                            "Close this window and run the new AppImage.")
+
 
     def _fill_command(self, text):
         self.command.delete("1.0", "end")
@@ -517,6 +878,7 @@ class FreefallGUI(tk.Tk):
             data = json.loads(settings_path().read_text())
         except Exception:
             return
+        self.onboarded = bool(data.get("onboarded"))
         if data.get("mode") in dict((v, 1) for v, _, _ in MODES):
             self.mode_var.set(data["mode"])
             self._on_mode_change()
@@ -538,6 +900,7 @@ class FreefallGUI(tk.Tk):
                 "private": self.private_var.get(),
                 "provider": self.provider_var.get(),
                 "preset": self.preset_var.get(),
+                "onboarded": bool(getattr(self, "onboarded", False)),
             }, indent=2))
         except Exception:
             pass

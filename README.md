@@ -43,7 +43,7 @@
 
 ## Download & run
 
-Get the AppImage from the [website](https://muse.ai/s/freefall-for-linux-ka6xhyuxqyxdpxa/4uB7Qd2QzmQSqaSSZ-_jjId7TCgwpyvXzC1yM0tOZFQ), then:
+Get the AppImage from the [latest GitHub Release](https://github.com/Graytellbot/FreeFall-for-Linux/releases/latest) — [direct download](https://github.com/Graytellbot/FreeFall-for-Linux/releases/latest/download/Freefall-GUI-x86_64.AppImage) — or from the [website](https://muse.ai/s/freefall-for-linux-ka6xhyuxqyxdpxa/4uB7Qd2QzmQSqaSSZ-_jjId7TCgwpyvXzC1yM0tOZFQ), then:
 
 ```bash
 chmod +x Freefall-GUI-x86_64.AppImage

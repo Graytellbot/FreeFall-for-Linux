@@ -35,7 +35,11 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.13"
+VERSION = "0.3.0-gui.14"
+# Password managers Freefall refuses to run in unless the user
+# edits the list in Safety (gui.14; the client frame blackout
+# missed these four upstream).
+NEVER_TOUCH_DEFAULT = "keeper, enpass, nordpass, password safe"
 BRAIN_PORT = 8765
 
 BG = "#fbf8f4"
@@ -1130,10 +1134,11 @@ class FreefallGUI(tk.Tk):
                            highlightthickness=0).pack(anchor="w", padx=18, pady=2)
         self._label(card, "NEVER-TOUCH APPS (COMMA-SEPARATED)", CARD, FAINT).pack(
             anchor="w", padx=18, pady=(10, 4))
-        self.never_touch_var = tk.StringVar()
+        self.never_touch_var = tk.StringVar(value=NEVER_TOUCH_DEFAULT)
         self._entry(card, self.never_touch_var, bg="#fffaf5").pack(
             fill="x", padx=18, pady=(0, 4), ipady=6)
-        tk.Label(card, text="For example: banking, password manager. Freefall refuses to "
+        tk.Label(card, text="Defaults to common password managers (Keeper, Enpass, NordPass, "
+                            "Password Safe). Freefall refuses to "
                             "run in these apps. Full frame blackout "
                             "still needs client support upstream.",
                  bg=CARD, fg=MUTED, font=(BODY, 9), wraplength=640, justify="left").pack(anchor="w", padx=18, pady=(0, 14))
@@ -1850,7 +1855,7 @@ class FreefallGUI(tk.Tk):
         self.routine_pick.configure(values=sorted(self.routines))
         self.fallback_var.set(data.get("fallback", ""))
         self.budget_var.set(str(data.get("budget", "0")))
-        self.never_touch_var.set(data.get("never_touch", ""))
+        self.never_touch_var.set(data.get("never_touch") or NEVER_TOUCH_DEFAULT)
         self.live_provider_var.set(data.get("live_provider", "gemini-live"))
         self.stt_var.set(data.get("stt", "on-device"))
         self.speak_var.set(bool(data.get("speak", False)))

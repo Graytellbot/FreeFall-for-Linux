@@ -35,7 +35,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.12"
+VERSION = "0.3.0-gui.13"
 BRAIN_PORT = 8765
 
 BG = "#fbf8f4"

@@ -3,84 +3,153 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FreeFall for Linux — Open-Source AI Computer-Use Agent with GUI (AppImage Download)</title>
-<meta name="description" content="FreeFall for Linux: a free, open-source AI agent that sees your screen and clicks, types and scrolls in your apps. Futuristic orange-and-white GUI, single AppImage download, any model (OpenAI, Anthropic, Gemini, OpenRouter, Ollama). Unofficial GUI edition of Freefall by Graytellbot, Graytell AI Safety Research Lab.">
-<meta name="keywords" content="Linux AI agent, computer use agent, voice control Linux, AI desktop assistant, open source AI agent, AppImage, Freefall, GUI, talk to your computer, Wayland, X11">
-<link rel="canonical" href="https://github.com/Graytellbot/FreeFall-for-Linux">
+<title>FreeFall for Linux — Open-Source AI Computer-Use Agent with Chat GUI (AppImage Download)</title>
+<meta name="description" content="FreeFall for Linux v0.3.0-gui.17: free open-source AI agent that sees your screen and clicks, types and scrolls. New chat interface in Satoshi, Dry-run/Guide/Background modes, password and card values stripped before the model sees them, any model, one AppImage. By Graytellbot, Graytell AI Safety Research Lab.">
+<meta name="keywords" content="Linux AI agent, computer use agent, AI desktop assistant, open source AI agent, AppImage, Freefall, chat GUI, shadcn sidebar, Wayland, X11, MCP">
+<link rel="canonical" href="https://freefall-linux.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FreeFall for Linux">
 <meta property="og:title" content="FreeFall for Linux — Talk, it clicks.">
-<meta property="og:description" content="Open-source AI computer-use agent for Linux with a futuristic orange-and-white GUI. One AppImage, any model.">
-<meta property="og:url" content="https://github.com/Graytellbot/FreeFall-for-Linux">
+<meta property="og:description" content="Open-source AI computer-use agent for Linux with a chat interface. One AppImage, any model, privacy-first.">
+<meta property="og:url" content="https://freefall-linux.github.io/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="FreeFall for Linux — Talk, it clicks.">
-<meta name="twitter:description" content="Open-source AI computer-use agent for Linux with a GUI. One AppImage, any model.">
+<meta name="twitter:description" content="Open-source AI computer-use agent for Linux with a chat interface. One AppImage, any model.">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
 <style>
-  :root{--ink:#16171b;--muted:#7a6a61;--accent:#ec5a2c;--accent2:#ff7a45;--soft:#fff3ec;--border:#ffd9c4}
-  *{box-sizing:border-box}
-  body{margin:0;color:var(--ink);background:#fff;
-       font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-       background-image:radial-gradient(900px 480px at 85% -10%,#ffe3d3 0%,rgba(255,227,211,0) 60%),
-                        radial-gradient(700px 420px at -10% 30%,#fff3ec 0%,rgba(255,243,236,0) 60%)}
-  .wrap{max-width:1020px;margin:0 auto;padding:48px 20px 72px}
-  .logo{width:340px;max-width:80vw}
-  .kicker{color:var(--accent);font-weight:800;letter-spacing:.18em;font-size:13px;margin:26px 0 8px}
-  h1{font-size:clamp(40px,6vw,64px);line-height:1.02;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
-  h1 .o{color:var(--accent)}
-  .tag{font-size:21px;color:var(--muted);margin:0 0 28px;max-width:36em;line-height:1.5}
-  .btn{display:inline-block;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;
-       text-decoration:none;font-weight:800;padding:16px 30px;border-radius:980px;font-size:17px;
-       box-shadow:0 12px 32px rgba(236,90,44,.35)}
-  .btn:hover{filter:brightness(1.05)}
-  .note{color:var(--muted);font-size:13px;margin-top:12px;line-height:1.6}
-  img.shot{width:100%;border-radius:20px;border:2px solid var(--accent);margin:40px 0;
-           box-shadow:0 30px 70px rgba(236,90,44,.22)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:28px 0}
-  .card{background:var(--soft);border:1px solid var(--border);border-radius:20px;padding:22px}
-  .card h3{margin:0 0 6px;letter-spacing:-.01em} .card p{margin:0;color:var(--muted);line-height:1.55}
-  .card .n{color:var(--accent);font-weight:800;font-size:13px;letter-spacing:.14em}
-  code,pre{font-family:ui-monospace,Menlo,monospace}
-  pre{background:#1a120d;color:#ffe9dc;border-radius:16px;padding:18px;overflow:auto;border:1px solid var(--accent)}
-  footer{color:var(--muted);font-size:13px;margin-top:44px;line-height:1.6}
-  a{color:var(--accent)}
+:root{--ink:#171310;--muted:#77675c;--accent:#ec5a2c;--accent2:#ff7a45;--peach:#fff3ec;--peach2:#ffe3d3;--line:#f0ddd0;--dark:#191310}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);background:#fffaf6;font-family:Satoshi,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+nav{position:sticky;top:14px;z-index:10;display:flex;align-items:center;gap:18px;background:rgba(255,255,255,.82);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:10px 12px 10px 20px;margin-top:14px;box-shadow:0 12px 40px rgba(120,60,20,.08)}
+nav .brand{font-weight:900;font-size:19px;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
+nav .brand b{color:var(--accent)}
+nav .links{margin-left:auto;display:flex;gap:22px;font-weight:700;font-size:15px}
+nav .links a{color:var(--muted);text-decoration:none}nav .links a:hover{color:var(--ink)}
+.btn{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;font-weight:800;padding:14px 28px;border-radius:999px;font-size:16px;transition:.18s}
+.btn:hover{transform:translateY(-1px)}
+.btn.orange{background:linear-gradient(135deg,var(--accent2),var(--accent));box-shadow:0 14px 34px rgba(236,90,44,.35)}
+.btn.small{padding:10px 20px;font-size:15px}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.hero{text-align:center;padding:84px 0 30px;position:relative}
+.hero:before{content:"";position:absolute;inset:-40px 0 auto;height:560px;background:radial-gradient(640px 340px at 50% 0%,#ffe3d3 0%,rgba(255,227,211,0) 70%);pointer-events:none}
+.pill{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:800;font-size:13.5px;color:var(--accent);position:relative}
+h1{font-size:clamp(46px,7.5vw,84px);line-height:.98;letter-spacing:-.035em;font-weight:900;margin:26px auto 18px;max-width:12em;position:relative}
+h1 .o{color:var(--accent)}
+.sub{font-size:clamp(18px,2.4vw,22px);color:var(--muted);line-height:1.55;max-width:38em;margin:0 auto 32px;font-weight:500;position:relative}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;position:relative}
+.note{color:var(--muted);font-size:13.5px;margin-top:16px;line-height:1.7;position:relative}
+.note code{font-size:12px;word-break:break-all}
+.shotwrap{position:relative;margin:56px auto 0;max-width:980px}
+.shotwrap:before{content:"";position:absolute;inset:8% -4% -6%;background:radial-gradient(50% 60% at 50% 40%,rgba(255,122,69,.38),rgba(255,122,69,0) 70%);filter:blur(10px)}
+img.shot{position:relative;width:100%;border-radius:32px;border:1px solid var(--line);box-shadow:0 40px 90px rgba(90,40,10,.20);display:block}
+.chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:34px 0 0}
+.chips span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:9px 17px;font-weight:700;font-size:14.5px;color:var(--muted)}
+section{padding:84px 0 0}
+.kick{color:var(--accent);font-weight:900;letter-spacing:.16em;font-size:13px;text-transform:uppercase;margin:0 0 12px}
+h2{font-size:clamp(32px,4.6vw,50px);letter-spacing:-.03em;line-height:1.05;font-weight:900;margin:0 0 14px}
+.lead{color:var(--muted);font-size:19px;line-height:1.6;max-width:40em;font-weight:500;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:38px}
+.card{background:#fff;border:1px solid var(--line);border-radius:28px;padding:28px;transition:.18s}
+.card:hover{transform:translateY(-3px);box-shadow:0 22px 48px rgba(120,60,20,.10)}
+.tile{width:48px;height:48px;border-radius:16px;background:var(--peach2);display:grid;place-items:center;font-size:16px;font-weight:900;color:var(--accent);margin-bottom:18px}
+.card h3{margin:0 0 8px;font-size:20px;letter-spacing:-.01em}
+.card p{margin:0;color:var(--muted);line-height:1.6;font-weight:500}
+.dark{background:var(--dark);color:#f7ede4;border-radius:40px;padding:64px clamp(26px,6vw,64px);margin-top:84px}
+.dark .lead{color:#c9b3a4}.dark .card{background:#241a14;border-color:#3a2a20}.dark .card p{color:#c9b3a4}.dark .tile{background:#3a2417}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:38px}
+.mode{border-radius:28px;padding:28px;background:var(--peach);border:1px solid var(--line)}
+.mode.hot{background:linear-gradient(150deg,var(--accent2),var(--accent));color:#fff;border:0}
+.mode h3{margin:0 0 8px;font-size:21px}.mode p{margin:0;line-height:1.6;font-weight:500;opacity:.92}
+pre{background:var(--dark);color:#ffe9dc;border-radius:24px;padding:24px;overflow:auto;font-size:15px;line-height:1.7}
+code{font-family:ui-monospace,Menlo,monospace}
+.install{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-top:38px;align-items:start}
+.bigcta{text-align:center;background:linear-gradient(150deg,#fff3ec,#ffe3d3);border:1px solid var(--line);border-radius:40px;padding:70px 26px;margin-top:84px}
+footer{color:var(--muted);font-size:14.5px;line-height:1.75;padding:56px 0 64px;font-weight:500}
+@media(max-width:760px){nav .links{display:none}.install{grid-template-columns:1fr}.hero{padding-top:54px}section{padding-top:60px}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <img class="logo" src="freefall-logo.png" alt="Freefall">
-  <p class="kicker">LINUX GUI EDITION</p>
+<nav>
+  <a class="brand" href="#">Freefall<b>.</b></a>
+  <div class="links"><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#modes">Modes</a><a href="#install">Install</a><a href="https://github.com/Graytellbot/FreeFall-for-Linux">GitHub</a></div>
+  <a class="btn small orange" href="https://github.com/Graytellbot/FreeFall-for-Linux/releases/latest/download/Freefall-GUI-x86_64.AppImage">Download</a>
+</nav>
+
+<header class="hero">
+  <span class="pill">v0.3.0-gui.17 · New chat interface</span>
   <h1>Talk, it <span class="o">clicks.</span></h1>
-  <p class="tag">The full Freefall AI agent for Linux — now with a futuristic orange-and-white GUI
-  like the Mac app, not just a command line.</p>
-  <a class="btn" href="https://github.com/Graytellbot/FreeFall-for-Linux/releases/latest/download/Freefall-GUI-x86_64.AppImage">Download for Linux (AppImage, 74 MiB)</a>
-  <p class="note">Linux x86_64 · SHA-256 <code>e525835614c2f5e920894036adf9239cee098732bda357d831cf885b368ac0e5</code><br>
-  Permanent download from GitHub Releases — it never expires.</p>
-
-  <img class="shot" src="gui-screenshot.png" alt="The new Freefall Linux GUI: orange and white, logo header, mode buttons, command box, model picker and activity log">
-
-  <div class="grid">
-    <div class="card"><p class="n">01 · SAFE</p><h3>Dry-run by default</h3><p>Plans on your real screen and clicks nothing. Guide explains and points. Background acts inside one app you name. Esc twice stops everything.</p></div>
-    <div class="card"><p class="n">02 · ANY MODEL</p><h3>Bring your own brain</h3><p>OpenAI, Anthropic, Google Gemini, OpenRouter, or a local model with Ollama. Your API key is never saved. There's an offline demo that sends nothing.</p></div>
-    <div class="card"><p class="n">03 · CONSENT</p><h3>Nothing sent silently</h3><p>Your screen and request only go to your chosen provider after you tick the consent box.</p></div>
+  <p class="sub">The full Freefall AI agent for Linux, now with a chat interface instead of a command line. Ask in plain words — it plans, points, or acts on your real desktop.</p>
+  <div class="cta">
+    <a class="btn orange" href="https://github.com/Graytellbot/FreeFall-for-Linux/releases/latest/download/Freefall-GUI-x86_64.AppImage">Download for Linux</a>
+    <a class="btn ghost" href="https://github.com/Graytellbot/FreeFall-for-Linux">View on GitHub</a>
   </div>
+  <p class="note">Linux x86_64 AppImage · permanent GitHub Releases download, never expires<br>SHA-256 <code>02b16b5dcb78132774d7bc635bf7ef9617c122305b6833069478521f1d1110c7</code></p>
+  <div class="shotwrap"><img class="shot" src="gui-v17-chat.png" alt="FreeFall for Linux chat interface: shadcn sidebar, suggestion cards, rounded prompt box with mode pills and model picker"></div>
+  <div class="chips"><span>Chat interface</span><span>shadcn sidebar · Ctrl+B</span><span>Lucide icons</span><span>Satoshi type</span><span>Any model</span><span>MCP-ready brain</span></div>
+</header>
 
-  <h2>Install</h2>
-  <pre>chmod +x Freefall-GUI-x86_64.AppImage
+<section id="features">
+  <p class="kick">Why FreeFall</p>
+  <h2>A real agent,<br>not a demo.</h2>
+  <p class="lead">140 upstream issues fixed in the bundle, the core updated to upstream v0.3.1, and a GUI rebuilt around one conversation.</p>
+  <div class="grid">
+    <div class="card"><div class="tile">01</div><h3>Chat, not forms</h3><p>Ask, attach files, watch it work in the transcript. Suggestion cards, thinking indicator, copy actions, Enter to send.</p></div>
+    <div class="card"><div class="tile">02</div><h3>Bring your own brain</h3><p>OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Ollama or any OpenAI-compatible endpoint. Your key is never saved.</p></div>
+    <div class="card"><div class="tile">03</div><h3>MCP-ready</h3><p>The bundled brain speaks MCP — observe, run tasks, act, point, decide — so other agents can drive Freefall too.</p></div>
+    <div class="card"><div class="tile">04</div><h3>Updates itself</h3><p>Check for updates downloads the latest release and verifies its SHA-256 before offering it. One AppImage, no install.</p></div>
+    <div class="card"><div class="tile">05</div><h3>140 fixes inside</h3><p>Providers, parsing, safety, languages, spend caps, routines, diagnostics — collected from every open upstream issue.</p></div>
+    <div class="card"><div class="tile">06</div><h3>Voice-ready</h3><p>Live provider and speech settings in the Voice page, speak-replies, and a mic in the prompt box.</p></div>
+  </div>
+</section>
+
+<div class="dark" id="privacy">
+  <p class="kick">Privacy trilogy</p>
+  <h2>Secrets never reach<br>the model.</h2>
+  <p class="lead">Three releases in one day closed the leaks other agents ship with.</p>
+  <div class="grid">
+    <div class="card"><div class="tile">01</div><h3>Password fields</h3><p>Secure fields are recognized by any spelling and stripped from what the planner sees.</p></div>
+    <div class="card"><div class="tile">02</div><h3>Password managers</h3><p>Keeper, Enpass, NordPass, Password Safe and friends force confirmation before any click or typing inside them.</p></div>
+    <div class="card"><div class="tile">03</div><h3>Cards, SSN, IBAN</h3><p>Filled card numbers, codes and bank details in plain fields are dropped by name or value shape — autofill included.</p></div>
+  </div>
+</div>
+
+<section id="modes">
+  <p class="kick">Modes</p>
+  <h2>You choose<br>how brave it is.</h2>
+  <div class="modes">
+    <div class="mode hot"><h3>Dry-run · default</h3><p>Plans every click on your real screen and clicks nothing. Safest way to start.</p></div>
+    <div class="mode"><h3>Guide</h3><p>Explains and points. You stay in control of the mouse and keyboard.</p></div>
+    <div class="mode"><h3>Background</h3><p>Acts inside one app you name, while you keep working elsewhere.</p></div>
+  </div>
+  <p class="note">Nothing is sent to your model provider without an explicit consent tick. Esc twice stops everything. The offline demo sends nothing at all.</p>
+</section>
+
+<section id="install">
+  <p class="kick">Install</p>
+  <h2>Two commands.<br>That's it.</h2>
+  <div class="install">
+    <pre>chmod +x Freefall-GUI-x86_64.AppImage
 ./Freefall-GUI-x86_64.AppImage</pre>
-  <p>The GUI opens. No FUSE? Use <code>./Freefall-GUI-x86_64.AppImage --appimage-extract-and-run</code>.
-  The full upstream CLI is still inside: <code>./Freefall-GUI-x86_64.AppImage brain</code> and
-  <code>./Freefall-GUI-x86_64.AppImage client</code>.</p>
-  <p>One host requirement, from upstream: PipeWire's library (<code>libpipewire-0.3.so.0</code>).
-  On Ubuntu/Debian: <code>sudo apt install libpipewire-0.3-0t64</code> (older releases: <code>libpipewire-0.3-0</code>).</p>
+    <div class="card"><h3>Good to know</h3><p>No FUSE? Add <code>--appimage-extract-and-run</code>. Full CLI inside: <code>brain</code>, <code>client</code>, <code>--help</code>. One host library: PipeWire — <code>sudo apt install libpipewire-0.3-0t64</code> on Ubuntu/Debian.</p></div>
+  </div>
+</section>
 
-  <p><a class="btn" href="https://github.com/Graytellbot/FreeFall-for-Linux/releases/latest/download/Freefall-GUI-x86_64.AppImage">Download Freefall-GUI-x86_64.AppImage</a></p>
+<div class="bigcta">
+  <h2>Your desktop,<br>on speaking terms.</h2>
+  <p class="lead" style="margin:0 auto 30px">Free and open source. v0.3.0-gui.17, Linux x86_64.</p>
+  <a class="btn orange" href="https://github.com/Graytellbot/FreeFall-for-Linux/releases/latest/download/Freefall-GUI-x86_64.AppImage">Download Freefall-GUI-x86_64.AppImage</a>
+</div>
 
-  <footer>
-    Unofficial GUI edition. Bundles the full upstream
-    <a href="https://github.com/walidboulanouar/freefall">Freefall v0.3.0</a> Linux client and brain,
-    unmodified, under the MIT License. Logo and name belong to the upstream project.
-    Not affiliated with it.
-  </footer>
+<footer>
+  Created by <strong>Graytellbot</strong>, part of <strong>Graytell AI Safety Research Lab</strong>.
+  Unofficial GUI edition bundling the upstream <a href="https://github.com/walidboulanouar/freefall">Freefall</a>
+  Linux client and brain under the MIT License. Logo and name belong to the upstream project; not affiliated with it.
+  Icons: Lucide (ISC). Type: Satoshi via Fontshare.
+</footer>
 </div>
 </body>
 </html>

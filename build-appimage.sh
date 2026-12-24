@@ -65,7 +65,7 @@ echo "brain updated to upstream main $UPSTREAM_MAIN_COMMIT (140 local issue fixe
 
 cp gui/freefall_gui.py gui/logo-mark.png AppDir/usr/share/freefall-gui/
 mkdir -p AppDir/usr/share/freefall-gui/fonts
-cp gui/fonts/*.ttf gui/fonts/OFL-*.txt AppDir/usr/share/freefall-gui/fonts/
+cp gui/fonts/*.ttf gui/fonts/OFL-*.txt gui/fonts/FFL-*.txt AppDir/usr/share/freefall-gui/fonts/
 mkdir -p AppDir/usr/share/freefall-gui/icons
 cp gui/icons/*.png gui/icons/*.svg gui/icons/LICENSE-lucide.txt AppDir/usr/share/freefall-gui/icons/
 cp LICENSE AppDir/usr/share/freefall-gui/LICENSE-upstream.txt
@@ -75,7 +75,7 @@ GUI layer: built for Kabita, 2026-12-22.
 Bundled upstream: Freefall v0.3.1 by walidboulanouar/freefall contributors,
 MIT License (see LICENSE-upstream.txt), https://github.com/walidboulanouar/freefall
 Python brain updated to upstream main commit 75d63e7e (2026-12-24);\nRust Linux client is the upstream v0.3.1 release binary, unmodified.
-Fonts: Space Grotesk, Inter, JetBrains Mono (SIL OFL 1.1, see fonts/OFL-*.txt).
+Fonts: Satoshi (Fontshare FFL, see fonts/FFL-Satoshi.txt), JetBrains Mono (SIL OFL 1.1).
 Icons: Lucide (ISC License, see icons/LICENSE-lucide.txt), https://lucide.dev
 EOF
 

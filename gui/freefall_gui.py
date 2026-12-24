@@ -35,7 +35,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.15"
+VERSION = "0.3.0-gui.16"
 # Password managers Freefall refuses to run in unless the user
 # edits the list in Safety (gui.14; the client frame blackout
 # missed these four upstream).
@@ -1179,7 +1179,7 @@ class FreefallGUI(tk.Tk):
         self._page_head(page, "About", "Freefall for Linux — unofficial GUI edition.")
         card = self._card(page, "VERSION")
         tk.Label(card, text=f"Freefall GUI {VERSION}  ·  upstream Freefall 0.3.0 (MIT)\n"
-                            "Inner core: brain at upstream main 9c4912dd (2026-12-23), client v0.3.0.\n"
+                            "Inner core: brain at upstream main 75d63e7e (2026-12-24), client v0.3.1.\n"
                             "Created by Graytellbot, part of Graytell AI Safety Research Lab.\n"
                             "Original Freefall: github.com/walidboulanouar/freefall — "
                             "client and brain bundled unmodified.\n"

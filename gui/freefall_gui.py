@@ -35,7 +35,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 APP_NAME = "Freefall"
-VERSION = "0.3.0-gui.14"
+VERSION = "0.3.0-gui.15"
 # Password managers Freefall refuses to run in unless the user
 # edits the list in Safety (gui.14; the client frame blackout
 # missed these four upstream).

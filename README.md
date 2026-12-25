@@ -4,6 +4,8 @@
 
 <h1 align="center">FreeFall for Linux — Open-Source AI Computer-Use Agent with GUI (AppImage)</h1>
 
+<p align="center"><strong>Unofficial GUI edition — not affiliated with or endorsed by the upstream Freefall project.</strong> For official builds, download from <a href="https://github.com/walidboulanouar/freefall/releases">upstream releases</a> and check SHA256SUMS.</p>
+
 <p align="center"><strong>Talk, it clicks.</strong> A free, open-source AI agent for Linux that sees your screen and clicks, types, and scrolls in your apps — now with a futuristic orange-and-white GUI, like the Mac app, not just a command line.</p>
 
 <p align="center">
@@ -25,7 +27,7 @@
 
 [Freefall](https://github.com/walidboulanouar/freefall) is a voice-and-screen AI agent: you talk (or type), it sees your screen, and it clicks, types, and scrolls in your apps — with any model. The original project ships a beautiful menu-bar GUI on macOS, while Linux is command-line only.
 
-**FreeFall for Linux** fixes that. It wraps the **full, unmodified upstream Freefall v0.3.0 Linux client and Python brain** in a friendly, futuristic orange-and-white GUI and packages everything as a single Linux **AppImage**. No install, no dependencies to hunt down — download, make executable, run.
+**FreeFall for Linux** fixes that. It bundles the **upstream Freefall v0.3.1 Linux client** and the **upstream Python brain (main 75d63e7e) with documented patches** (privacy stripping, safety and issue fixes in `patches/`) in a friendly, futuristic orange-and-white GUI and packages everything as a single Linux **AppImage**. No install, no dependencies to hunt down — download, make executable, run.
 
 ## Features
 
@@ -83,7 +85,7 @@ Freefall-GUI-x86_64.AppImage
 ├── gui/freefall_gui.py        the orange-and-white GUI (Python/Tk, no extra deps)
 └── usr/share/freefall-upstream/
     ├── usr/bin/freefall-linux upstream Rust client (unmodified)
-    └── python/                upstream Python brain on standalone CPython (unmodified)
+    └── python/                upstream Python brain on standalone CPython (patched, see patches/)
 ```
 
 The GUI starts the upstream brain on `127.0.0.1:8765` with your chosen provider, then runs the upstream client with your command, mode, and — only after you tick consent — `--yes`.
@@ -96,7 +98,7 @@ cd freefall-for-linux
 ./build-appimage.sh
 ```
 
-The script downloads the official upstream Freefall v0.3.0 Linux AppImage, verifies its SHA-256, bundles it unmodified with this GUI, and produces `Freefall-GUI-x86_64.AppImage` with a `.sha256` file beside it. (The logo mark ships as base64 text in `gui/logo-mark.png.b64` and is decoded by the script; the same goes for the images in `assets/`.)
+The script downloads the official upstream Freefall v0.3.1 Linux AppImage, verifies its SHA-256, overlays the pinned upstream brain plus the patches in `patches/`, and bundles it with this GUI, and produces `Freefall-GUI-x86_64.AppImage` with a `.sha256` file beside it. (The logo mark ships as base64 text in `gui/logo-mark.png.b64` and is decoded by the script; the same goes for the images in `assets/`.)
 
 ## Repository layout
 
@@ -117,7 +119,7 @@ The script downloads the official upstream Freefall v0.3.0 Linux AppImage, verif
 
 ## License
 
-MIT — see [LICENSE](LICENSE). The upstream Freefall client and brain are included unmodified under the same license; see [NOTICE.md](NOTICE.md).
+MIT — see [LICENSE](LICENSE). The upstream Freefall client is included unmodified and the brain with the patches in `patches/`, under the same license; see [NOTICE.md](NOTICE.md).
 
 ## Inner core
 
